@@ -166,6 +166,10 @@ export default function StudentDashboard() {
               <span className="sidebar-icon" aria-hidden="true">◎</span>
               <span>My Profile</span>
             </button>
+            <button className="sidebar-nav-item sidebar-logout" type="button" onClick={signOut}>
+              <span className="sidebar-icon" aria-hidden="true">↪</span>
+              <span>Log out</span>
+            </button>
           </nav>
 
           <div className="sidebar-bottom">
@@ -176,9 +180,6 @@ export default function StudentDashboard() {
                 <span>Contact your school office.</span>
               </div>
             </div>
-            <button className="sidebar-logout" type="button" onClick={signOut}>
-              <span aria-hidden="true">↪</span> Log out
-            </button>
           </div>
         </aside>
         {mobileMenuOpen && (
