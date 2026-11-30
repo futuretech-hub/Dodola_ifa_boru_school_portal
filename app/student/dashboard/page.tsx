@@ -181,6 +181,14 @@ export default function StudentDashboard() {
             </button>
           </div>
         </aside>
+        {mobileMenuOpen && (
+          <button
+            className="sidebar-overlay"
+            type="button"
+            aria-label="Close student portal menu"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+        )}
 
         <div className="student-main-area">
           <header className="student-topbar">

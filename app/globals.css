@@ -479,3 +479,77 @@
     white-space: nowrap;
   }
 }
+
+/* Sidebar drawer behavior: desktop is persistent; tablet and phone are hamburger-controlled. */
+.sidebar-overlay {
+  display: none;
+}
+
+@media (max-width: 1050px) {
+  .student-portal-layout {
+    display: block;
+    min-height: calc(100vh - 32px);
+    overflow: visible;
+  }
+
+  .student-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 30;
+    width: min(286px, 84vw);
+    min-height: 100vh;
+    transform: translateX(-105%);
+    transition: transform 200ms ease;
+    box-shadow: 18px 0 40px rgba(3, 45, 120, 0.25);
+  }
+
+  .student-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .sidebar-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: block;
+    border: 0;
+    background: rgba(3, 25, 75, 0.42);
+    cursor: default;
+    animation: sidebar-overlay-in 160ms ease-out;
+  }
+
+  .mobile-menu-button {
+    display: block;
+  }
+
+  .student-topbar {
+    min-height: 78px;
+    padding: 15px 22px;
+  }
+
+  .dashboard-content-wrap {
+    padding: 24px clamp(20px, 4vw, 42px) 34px;
+  }
+}
+
+@media (min-width: 1051px) {
+  .student-sidebar {
+    position: relative;
+    transform: none;
+  }
+}
+
+@keyframes sidebar-overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (max-width: 520px) {
+  .student-topbar {
+    padding-inline: 16px;
+  }
+
+  .dashboard-content-wrap {
+    padding: 20px 16px 28px;
+  }
+}
