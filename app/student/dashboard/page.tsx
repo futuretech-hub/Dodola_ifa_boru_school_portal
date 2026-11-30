@@ -210,7 +210,7 @@ export default function StudentDashboard() {
           </header>
 
           {activeSection === "overview" ? (
-            <OverviewContent dashboard={dashboard} profilePercent={profilePercent} onProfile={() => router.push("/student/profile")} />
+            <OverviewContent dashboard={dashboard} profilePercent={profilePercent} />
           ) : (
             <FeaturePlaceholder item={activeItem} />
           )}
@@ -220,7 +220,7 @@ export default function StudentDashboard() {
   );
 }
 
-function OverviewContent({ dashboard, profilePercent, onProfile }: { dashboard: DashboardState; profilePercent: number; onProfile: () => void }) {
+function OverviewContent({ dashboard, profilePercent }: { dashboard: DashboardState; profilePercent: number }) {
   return (
     <div className="dashboard-content-wrap">
       <section className="dashboard-welcome dashboard-welcome-compact">
@@ -229,7 +229,6 @@ function OverviewContent({ dashboard, profilePercent, onProfile }: { dashboard: 
           <h2>Welcome back, {dashboard.fullName.split(" ")[0]}</h2>
           <p>Here is what is happening in your student portal today.</p>
         </div>
-        <button className="dashboard-button" type="button" onClick={onProfile}>Complete profile</button>
       </section>
 
       <section className="dashboard-card-grid" aria-label="Student summary">
@@ -287,11 +286,10 @@ function OverviewContent({ dashboard, profilePercent, onProfile }: { dashboard: 
         </article>
 
         <aside className="dashboard-panel quick-actions">
-          <p className="dashboard-eyebrow">Profile status</p>
-          <h2>Keep your profile current</h2>
+          <p className="dashboard-eyebrow">Your profile</p>
+          <h2>Profile status</h2>
           <div className="profile-progress"><span style={{ width: `${profilePercent}%` }} /></div>
-          <p>{profilePercent}% complete. Add your date of birth, photo, phone number, and emergency contact after approval.</p>
-          <button className="dashboard-outline-button" type="button" onClick={onProfile}>Open my profile</button>
+          <p>{profilePercent}% complete. Profile details are managed from the Profile page.</p>
         </aside>
       </section>
     </div>

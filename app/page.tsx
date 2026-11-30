@@ -191,7 +191,7 @@ export default function Home() {
     const password = String(formData.get("password") ?? "");
 
     if (isLogin) {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data: signInData, error } = await supabase.auth.signInWithPassword({
         email: studentAuthEmail(fullName),
         password,
       });
@@ -199,7 +199,8 @@ export default function Home() {
       if (error) {
         setErrorMessage("We could not log you in. Check your name and password, then try again.");
       } else {
-        router.push("/student/dashboard");
+        const { data: roleProfile } = await supabase.from("profiles").select("role").eq("id", signInData.user.id).maybeSingle();
+        router.push(roleProfile?.role === "teacher" ? "/teacher/dashboard" : "/student/dashboard");
       }
 
       setIsSubmitting(false);
