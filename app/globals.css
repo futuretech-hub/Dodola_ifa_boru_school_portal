@@ -1658,3 +1658,49 @@ a {
 /* Full-height dashboard workspace */
 .student-main-area { min-height: calc(100vh - 32px); }
 .dashboard-content-wrap { width: min(1320px, 100%); min-height: calc(100vh - 124px); margin: 0 auto; }
+
+
+/* Teacher portal uses the same persistent desktop and drawer-based responsive navigation as students. */
+.teacher-portal-layout {
+  width: min(1440px, 100%);
+}
+
+.teacher-main-area {
+  min-height: calc(100vh - 32px);
+}
+
+.teacher-content-wrap {
+  width: min(1320px, 100%);
+}
+
+.teacher-hero h2 {
+  margin: 0;
+  color: #fff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  line-height: 1.05;
+}
+
+.teacher-hero {
+  margin-bottom: 18px;
+}
+
+@media (max-width: 1050px) {
+  .teacher-portal-layout .teacher-sidebar {
+    position: fixed;
+  }
+}
+
+@media (max-width: 680px) {
+  .teacher-hero {
+    align-items: flex-start;
+  }
+
+  .teacher-hero h2 {
+    font-size: clamp(2rem, 10vw, 2.8rem);
+  }
+
+  .teacher-content-wrap {
+    padding-top: 20px;
+  }
+}
