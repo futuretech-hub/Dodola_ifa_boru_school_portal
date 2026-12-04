@@ -1,292 +1,96 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 
-type Assignment = {
-  id: string;
-  subject: string;
-  grade: number;
-  section: string;
-  isHomeroom: boolean;
-};
+type Section = "overview" | "classes" | "students" | "attendance" | "assignments" | "grades" | "announcements" | "profile";
+type MenuItem = { id: Section; label: string; icon: string; description: string };
+type Teaching = { id: string; subjectId: string; subject: string; sectionId: string; grade: number; section: string };
+type Student = { id: string; full_name: string; sectionId: string };
+type Assignment = { id: string; title: string; description: string; due_at: string | null; max_score: number; subject_id: string; grade_section_id: string };
+type Submission = { id: string; assignment_id: string; student_id: string; status: string; score: number | null; feedback: string | null };
+type Grade = { id: string; student_id: string; term: string; score: number; max_score: number; remarks: string | null };
+type Session = { id: string; grade_section_id: string; attendance_date: string; title: string };
 
-type TeacherSection =
-  | "overview"
-  | "classes"
-  | "students"
-  | "attendance"
-  | "grades"
-  | "assignments"
-  | "announcements"
-  | "profile";
-
-type TeacherMenuItem = {
-  id: TeacherSection;
-  label: string;
-  icon: string;
-  description: string;
-};
-
-const teacherMenuItems: TeacherMenuItem[] = [
+const menu: MenuItem[] = [
   { id: "overview", label: "Dashboard", icon: "⌂", description: "Your teaching overview" },
-  { id: "classes", label: "My Classes", icon: "▦", description: "View your teaching classes" },
-  { id: "students", label: "Students", icon: "◎", description: "View students in your classes" },
-  { id: "attendance", label: "Attendance", icon: "◷", description: "Record and review attendance" },
-  { id: "grades", label: "Grades", icon: "▤", description: "Manage student results" },
-  { id: "assignments", label: "Assignments", icon: "✓", description: "Create and review classwork" },
+  { id: "classes", label: "My Classes", icon: "▦", description: "View your class groups" },
+  { id: "students", label: "Students", icon: "◎", description: "View your students" },
+  { id: "attendance", label: "Attendance", icon: "◷", description: "Record daily attendance" },
+  { id: "assignments", label: "Assignments", icon: "✓", description: "Publish and review classwork" },
+  { id: "grades", label: "Grades", icon: "▤", description: "Publish student results" },
   { id: "announcements", label: "Announcements", icon: "✦", description: "Share updates with students" },
 ];
 
 export default function TeacherDashboard() {
   const router = useRouter();
-  const [teacherName, setTeacherName] = useState("");
+  const [name, setName] = useState("");
+  const [teaching, setTeaching] = useState<Teaching[]>([]);
+  const [students, setStudents] = useState<Student[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [activeSection, setActiveSection] = useState<TeacherSection>("overview");
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [submissions, setSubmissions] = useState<Submission[]>([]);
+  const [grades, setGrades] = useState<Grade[]>([]);
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [active, setActive] = useState<Section>("overview");
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    async function loadTeacherDashboard() {
-      const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) {
-        router.replace("/");
-        return;
-      }
-
-      const userId = userData.user.id;
-      const [
-        { data: profile, error: profileError },
-        { data: teachingRows, error: teachingError },
-        { data: homeroomRows, error: homeroomError },
-      ] = await Promise.all([
-        supabase.from("profiles").select("full_name, role, account_status").eq("id", userId).single(),
-        supabase.from("teacher_assignments").select("id, subject_id, grade_section_id").eq("teacher_id", userId),
-        supabase.from("homeroom_assignments").select("grade_section_id").eq("teacher_id", userId),
-      ]);
-
-      if (profileError || teachingError || homeroomError) {
-        setErrorMessage(profileError?.message ?? teachingError?.message ?? homeroomError?.message ?? "We could not load the teacher workspace.");
-        setLoading(false);
-        return;
-      }
-
-      if (!profile || profile.role !== "teacher") {
-        setErrorMessage("This account is not configured as a teacher account.");
-        setLoading(false);
-        return;
-      }
-
-      const subjectIds = [...new Set((teachingRows ?? []).map((row) => row.subject_id))];
-      const sectionIds = [...new Set([
-        ...(teachingRows ?? []).map((row) => row.grade_section_id),
-        ...(homeroomRows ?? []).map((row) => row.grade_section_id),
-      ])];
-      const [{ data: subjects }, { data: sections }] = await Promise.all([
-        subjectIds.length
-          ? supabase.from("subjects").select("id, name").in("id", subjectIds)
-          : Promise.resolve({ data: [] as { id: string; name: string }[] }),
-        sectionIds.length
-          ? supabase.from("grade_sections").select("id, grade, section").in("id", sectionIds)
-          : Promise.resolve({ data: [] as { id: string; grade: number; section: string }[] }),
-      ]);
-
-      const subjectMap = new Map((subjects ?? []).map((subject) => [subject.id, subject.name]));
-      const sectionMap = new Map((sections ?? []).map((section) => [section.id, section]));
-      const homeroomIds = new Set((homeroomRows ?? []).map((row) => row.grade_section_id));
-
-      setTeacherName(profile.full_name);
-      setAssignments((teachingRows ?? []).map((row) => {
-        const section = sectionMap.get(row.grade_section_id);
-        return {
-          id: row.id,
-          subject: subjectMap.get(row.subject_id) ?? "Subject",
-          grade: section?.grade ?? 0,
-          section: section?.section ?? "—",
-          isHomeroom: homeroomIds.has(row.grade_section_id),
-        };
-      }));
-      setLoading(false);
-    }
-
-    void loadTeacherDashboard();
-  }, [router]);
-
-  const signOut = async () => {
-    await supabase.auth.signOut();
-    router.replace("/");
+  const load = async () => {
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) { router.replace("/"); return; }
+    const id = auth.user.id;
+    const [profile, teacherRows, subjectRows, sectionRows, assignmentRows, gradeRows, homeroomRows] = await Promise.all([
+      supabase.from("profiles").select("full_name, role").eq("id", id).single(),
+      supabase.from("teacher_assignments").select("id, subject_id, grade_section_id").eq("teacher_id", id),
+      supabase.from("subjects").select("id, name"),
+      supabase.from("grade_sections").select("id, grade, section"),
+      supabase.from("assignments").select("id, title, description, due_at, max_score, subject_id, grade_section_id").eq("teacher_id", id).order("created_at", { ascending: false }),
+      supabase.from("grade_records").select("id, student_id, term, score, max_score, remarks").eq("teacher_id", id).order("created_at", { ascending: false }),
+      supabase.from("homeroom_assignments").select("grade_section_id").eq("teacher_id", id),
+    ]);
+    if (profile.error || teacherRows.error) { setError(profile.error?.message ?? teacherRows.error?.message ?? "Could not load the teacher workspace."); setLoading(false); return; }
+    if (!profile.data || profile.data.role !== "teacher") { setError("This account is not configured as a teacher account."); setLoading(false); return; }
+    const subjects = new Map((subjectRows.data ?? []).map((row) => [row.id, row.name]));
+    const sections = new Map((sectionRows.data ?? []).map((row) => [row.id, row]));
+    const rows = teacherRows.data ?? [];
+    const sectionIds = [...new Set([...rows.map((row) => row.grade_section_id), ...(homeroomRows.data ?? []).map((row) => row.grade_section_id)])];
+    const enrollments = sectionIds.length ? await supabase.from("student_enrollments").select("student_id, grade_section_id").in("grade_section_id", sectionIds).eq("status", "active") : { data: [] as { student_id: string; grade_section_id: string }[] };
+    const studentIds = [...new Set((enrollments.data ?? []).map((row) => row.student_id))];
+    const profiles = studentIds.length ? await supabase.from("profiles").select("id, full_name").in("id", studentIds) : { data: [] as { id: string; full_name: string }[] };
+    const teacherAssignments = rows.map((row) => { const section = sections.get(row.grade_section_id); return { id: row.id, subjectId: row.subject_id, subject: subjects.get(row.subject_id) ?? "Subject", sectionId: row.grade_section_id, grade: section?.grade ?? 0, section: section?.section ?? "—" }; });
+    const assignmentIds = (assignmentRows.data ?? []).map((row) => row.id);
+    const submissionRows = assignmentIds.length ? await supabase.from("assignment_submissions").select("id, assignment_id, student_id, status, score, feedback").in("assignment_id", assignmentIds) : { data: [] as Submission[] };
+    const sessionRows = await supabase.from("attendance_sessions").select("id, grade_section_id, attendance_date, title").eq("teacher_id", id).order("attendance_date", { ascending: false });
+    setName(profile.data.full_name); setTeaching(teacherAssignments);
+    setStudents((enrollments.data ?? []).map((row) => ({ id: row.student_id, full_name: profiles.data?.find((p) => p.id === row.student_id)?.full_name ?? "Student", sectionId: row.grade_section_id })));
+    setAssignments(assignmentRows.data ?? []); setSubmissions(submissionRows.data ?? []); setGrades(gradeRows.data ?? []); setSessions(sessionRows.data ?? []); setLoading(false);
   };
 
-  const selectSection = (section: TeacherSection) => {
-    setActiveSection(section);
-    setMobileMenuOpen(false);
-  };
+  // Authenticated workspace data is loaded once when the page opens.
+  // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
+  useEffect(() => { void load(); }, [router]);
+  const signOut = async () => { await supabase.auth.signOut(); router.replace("/"); };
+  const select = (section: Section) => { setActive(section); setDrawerOpen(false); };
+  const current = active === "profile" ? { label: "My Profile" } : menu.find((item) => item.id === active) ?? menu[0];
 
-  if (loading) return <main className="teacher-shell"><p className="dashboard-loading">Loading your teacher workspace…</p></main>;
+  if (loading) return <main className="dashboard-shell"><p className="dashboard-loading">Loading your teacher workspace…</p></main>;
+  if (error) return <main className="dashboard-shell"><section className="dashboard-message-card"><Image src="/images/school-logo.png" alt="Dodola Ifa Boru School" width={86} height={86} /><h1>Teacher portal unavailable</h1><p>{error}</p><button className="dashboard-button" onClick={signOut} type="button">Return to login</button></section></main>;
 
-  if (errorMessage) {
-    return (
-      <main className="teacher-shell">
-        <section className="dashboard-message-card">
-          <Image src="/images/school-logo.png" alt="Dodola Ifa Boru School" width={86} height={86} />
-          <h1>Teacher portal unavailable</h1>
-          <p>{errorMessage}</p>
-          <button className="dashboard-button" type="button" onClick={signOut}>Return to login</button>
-        </section>
-      </main>
-    );
-  }
-
-  const activeItem = activeSection === "profile"
-    ? { id: "profile" as const, label: "My Profile", icon: "◎", description: "Manage your teacher profile" }
-    : teacherMenuItems.find((item) => item.id === activeSection) ?? teacherMenuItems[0];
-
-  return (
-    <main className="dashboard-shell teacher-shell">
-      <div className="student-portal-layout teacher-portal-layout">
-        <aside className={`student-sidebar teacher-sidebar${mobileMenuOpen ? " is-open" : ""}`}>
-          <div className="sidebar-brand">
-            <Image src="/images/school-logo.png" alt="Dodola Ifa Boru School" width={52} height={52} />
-            <div>
-              <strong>Dodola Ifa Boru</strong>
-              <span>Teacher portal</span>
-            </div>
-          </div>
-
-          <nav className="sidebar-nav" aria-label="Teacher portal menu">
-            <p className="sidebar-label">Workspace</p>
-            {teacherMenuItems.map((item) => (
-              <button
-                className={`sidebar-nav-item${activeSection === item.id ? " is-active" : ""}`}
-                key={item.id}
-                type="button"
-                aria-current={activeSection === item.id ? "page" : undefined}
-                onClick={() => selectSection(item.id)}
-              >
-                <span className="sidebar-icon" aria-hidden="true">{item.icon}</span>
-                <span>{item.label}</span>
-              </button>
-            ))}
-            <p className="sidebar-label sidebar-label-secondary">Account</p>
-            <button
-              className={`sidebar-nav-item${activeSection === "profile" ? " is-active" : ""}`}
-              type="button"
-              aria-current={activeSection === "profile" ? "page" : undefined}
-              onClick={() => selectSection("profile")}
-            >
-              <span className="sidebar-icon" aria-hidden="true">◎</span>
-              <span>My Profile</span>
-            </button>
-            <button className="sidebar-nav-item sidebar-logout" type="button" onClick={signOut}>
-              <span className="sidebar-icon" aria-hidden="true">↪</span>
-              <span>Log out</span>
-            </button>
-          </nav>
-
-          <div className="sidebar-bottom">
-            <div className="sidebar-help-card">
-              <span className="sidebar-help-icon">?</span>
-              <div>
-                <strong>Need help?</strong>
-                <span>Contact the school office.</span>
-              </div>
-            </div>
-          </div>
-        </aside>
-
-        {mobileMenuOpen && (
-          <button
-            className="sidebar-overlay"
-            type="button"
-            aria-label="Close teacher portal menu"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-        )}
-
-        <div className="student-main-area teacher-main-area">
-          <header className="student-topbar">
-            <button className="mobile-menu-button" type="button" aria-label="Open teacher portal menu" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((current) => !current)}>
-              <span /><span /><span />
-            </button>
-            <div className="topbar-heading">
-              <p className="dashboard-eyebrow">Teacher workspace</p>
-              <h1>{activeItem.label}</h1>
-            </div>
-            <div className="topbar-account">
-              <div className="topbar-account-copy">
-                <strong>{teacherName}</strong>
-                <span>Mathematics · Grade 11A homeroom</span>
-              </div>
-              <span className="dashboard-avatar">{teacherName.charAt(0).toUpperCase()}</span>
-            </div>
-          </header>
-
-          {activeSection === "overview" ? (
-            <TeacherOverview teacherName={teacherName} assignments={assignments} />
-          ) : (
-            <TeacherPlaceholder item={activeItem} />
-          )}
-        </div>
-      </div>
-    </main>
-  );
+  return <main className="dashboard-shell"><div className="student-portal-layout teacher-portal-layout"><aside className={`student-sidebar teacher-sidebar${drawerOpen ? " is-open" : ""}`}><div className="sidebar-brand"><Image src="/images/school-logo.png" alt="Dodola Ifa Boru School" width={52} height={52} /><div><strong>Dodola Ifa Boru</strong><span>Teacher portal</span></div></div><nav className="sidebar-nav" aria-label="Teacher portal menu"><p className="sidebar-label">Teacher workspace</p>{menu.map((item) => <button className={`sidebar-nav-item${active === item.id ? " is-active" : ""}`} key={item.id} type="button" onClick={() => select(item.id)}><span className="sidebar-icon">{item.icon}</span><span>{item.label}</span></button>)}<p className="sidebar-label sidebar-label-secondary">Account</p><button className={`sidebar-nav-item${active === "profile" ? " is-active" : ""}`} type="button" onClick={() => select("profile")}><span className="sidebar-icon">◎</span><span>My Profile</span></button><button className="sidebar-nav-item sidebar-logout" type="button" onClick={signOut}><span className="sidebar-icon">↪</span><span>Log out</span></button></nav><div className="sidebar-bottom"><div className="sidebar-help-card"><span className="sidebar-help-icon">?</span><div><strong>Need help?</strong><span>Contact the school office.</span></div></div></div></aside>{drawerOpen && <button className="sidebar-overlay" type="button" aria-label="Close teacher menu" onClick={() => setDrawerOpen(false)} />}<div className="student-main-area teacher-main-area"><header className="student-topbar"><button className="mobile-menu-button" type="button" aria-label="Open teacher menu" aria-expanded={drawerOpen} onClick={() => setDrawerOpen((open) => !open)}><span /><span /><span /></button><div className="topbar-heading"><p className="dashboard-eyebrow">Teacher workspace</p><h1>{current.label}</h1></div><div className="topbar-account"><div className="topbar-account-copy"><strong>{name}</strong><span>Mathematics · Grade 11A homeroom</span></div><span className="dashboard-avatar">{name.charAt(0).toUpperCase()}</span></div></header>{active === "overview" && <Overview name={name} teaching={teaching} students={students} assignments={assignments} />}{active === "classes" && <Classes teaching={teaching} />}{active === "students" && <Students students={students} />}{active === "attendance" && <Attendance teaching={teaching} students={students} sessions={sessions} onSaved={load} />}{active === "assignments" && <AssignmentManager teaching={teaching} assignments={assignments} submissions={submissions} students={students} onSaved={load} />}{active === "grades" && <GradeManager teaching={teaching} students={students} grades={grades} onSaved={load} />}{active === "announcements" && <AnnouncementManager />}{active === "profile" && <Profile name={name} teaching={teaching} />}</div></div></main>;
 }
 
-function TeacherOverview({ teacherName, assignments }: { teacherName: string; assignments: Assignment[] }) {
-  const homeroomCount = assignments.filter((assignment) => assignment.isHomeroom).length;
+function Shell({ title, intro, children }: { title: string; intro: string; children: React.ReactNode }) { return <div className="dashboard-content-wrap teacher-content-wrap"><section className="dashboard-welcome dashboard-welcome-compact"><div><p className="dashboard-eyebrow">Teacher portal</p><h2>{title}</h2><p>{intro}</p></div></section>{children}</div>; }
+function Overview({ name, teaching, students, assignments }: { name: string; teaching: Teaching[]; students: Student[]; assignments: Assignment[] }) { return <Shell title={`Welcome, ${name.split(" ")[0]}`} intro="Manage Mathematics, Grade 11A homeroom, attendance, assignments, and grades from one place."><section className="teacher-summary-grid"><article className="dashboard-stat-card dashboard-stat-card-accent"><span className="stat-label">Teaching classes</span><strong>{teaching.length}</strong><span>Assigned groups</span></article><article className="dashboard-stat-card"><span className="stat-label">Students</span><strong>{students.length}</strong><span>Active enrollments</span></article><article className="dashboard-stat-card"><span className="stat-label">Assignments</span><strong>{assignments.length}</strong><span>Published classwork</span></article></section><section className="teacher-panel"><p className="dashboard-eyebrow">Responsibilities</p><h2>Teaching and homeroom classes</h2><div className="teacher-assignment-list">{teaching.map((item) => <article className="teacher-assignment-item" key={item.id}><div className="teacher-assignment-icon">M</div><div><strong>{item.subject}</strong><span>Grade {item.grade} · Section {item.section}</span></div><span className="homeroom-pill">Class tools</span></article>)}</div></section></Shell>; }
+function Classes({ teaching }: { teaching: Teaching[] }) { return <Shell title="My Classes" intro="Your assigned subjects and class groups."><div className="assignment-grid">{teaching.map((item) => <article className="dashboard-panel" key={item.id}><p className="dashboard-eyebrow">{item.subject}</p><h2>Grade {item.grade}{item.section}</h2><p>Use Attendance, Assignments, and Grades to manage this class.</p></article>)}</div></Shell>; }
+function Students({ students }: { students: Student[] }) { return <Shell title="Students" intro="Students enrolled in your assigned classes."><div className="dashboard-panel table-panel"><div className="portal-list">{students.length ? students.map((student, i) => <div className="portal-list-row" key={student.id}><div><strong>{i + 1}. {student.full_name}</strong><span>Active enrollment</span></div><span className="status-pill status-present">Student</span></div>) : <p className="empty-dashboard-state">No active students yet.</p>}</div></div></Shell>; }
 
-  return (
-    <div className="dashboard-content-wrap teacher-content-wrap">
-      <section className="teacher-hero">
-        <div>
-          <p className="dashboard-eyebrow">Academic workspace</p>
-          <h2>Welcome, {teacherName.split(" ")[0]}</h2>
-          <p>Manage your Mathematics classes and Grade 11A homeroom responsibilities from one place.</p>
-        </div>
-        <div className="teacher-hero-mark">M</div>
-      </section>
+function Attendance({ teaching, students, sessions, onSaved }: { teaching: Teaching[]; students: Student[]; sessions: Session[]; onSaved: () => void }) { const [sectionId, setSectionId] = useState(teaching[0]?.sectionId ?? ""); const [date, setDate] = useState(new Date().toISOString().slice(0, 10)); const [status, setStatus] = useState<Record<string, string>>({}); const [message, setMessage] = useState(""); const roster = students.filter((student) => student.sectionId === sectionId); const save = async (event: FormEvent) => { event.preventDefault(); const { data } = await supabase.auth.getUser(); if (!data.user) return; const session = await supabase.from("attendance_sessions").upsert({ teacher_id: data.user.id, grade_section_id: sectionId, attendance_date: date, title: "Daily attendance" }, { onConflict: "teacher_id,grade_section_id,attendance_date" }).select("id").single(); if (session.error || !session.data) { setMessage(session.error?.message ?? "Could not save the session."); return; } const result = await supabase.from("attendance_records").upsert(roster.map((student) => ({ session_id: session.data.id, student_id: student.id, status: status[student.id] || "present" })), { onConflict: "session_id,student_id" }); setMessage(result.error ? result.error.message : "Attendance saved for this class."); if (!result.error) onSaved(); }; return <Shell title="Attendance" intro="Choose a class and mark each student present, absent, late, or excused."><form className="dashboard-panel portal-form" onSubmit={save}><label>Class<select value={sectionId} onChange={(event) => setSectionId(event.target.value)}>{teaching.map((item) => <option key={item.id} value={item.sectionId}>Grade {item.grade}{item.section} · {item.subject}</option>)}</select></label><label>Date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label><div className="portal-list attendance-editor">{roster.length ? roster.map((student) => <div className="portal-list-row" key={student.id}><strong>{student.full_name}</strong><select value={status[student.id] || "present"} onChange={(event) => setStatus((current) => ({ ...current, [student.id]: event.target.value }))}><option value="present">Present</option><option value="absent">Absent</option><option value="late">Late</option><option value="excused">Excused</option></select></div>) : <p className="empty-dashboard-state">No students are enrolled in this class yet.</p>}</div><button className="dashboard-button" type="submit" disabled={!roster.length}>Save attendance</button>{message && <small className="form-feedback">{message}</small>}</form><div className="dashboard-panel table-panel"><p className="dashboard-eyebrow">Recent sessions</p>{sessions.slice(0, 5).map((session) => <div className="portal-list-row" key={session.id}><strong>{session.title}</strong><span>{new Date(session.attendance_date).toLocaleDateString()}</span></div>)}</div></Shell>; }
 
-      <section className="teacher-summary-grid" aria-label="Teacher summary">
-        <article className="dashboard-stat-card dashboard-stat-card-accent"><span className="stat-label">Teaching classes</span><strong>{assignments.length}</strong><span>Assigned class groups</span></article>
-        <article className="dashboard-stat-card"><span className="stat-label">Subject</span><strong>Mathematics</strong><span>Current teaching subject</span></article>
-        <article className="dashboard-stat-card"><span className="stat-label">Homeroom</span><strong>{homeroomCount ? "Grade 11A" : "Not assigned"}</strong><span>Class leadership</span></article>
-      </section>
+function AssignmentManager({ teaching, assignments, submissions, students, onSaved }: { teaching: Teaching[]; assignments: Assignment[]; submissions: Submission[]; students: Student[]; onSaved: () => void }) { const first = teaching[0]; const [title, setTitle] = useState(""); const [description, setDescription] = useState(""); const [due, setDue] = useState(""); const [message, setMessage] = useState(""); const publish = async (event: FormEvent) => { event.preventDefault(); const { data } = await supabase.auth.getUser(); if (!data.user || !first) return; const result = await supabase.from("assignments").insert({ teacher_id: data.user.id, subject_id: first.subjectId, grade_section_id: first.sectionId, title, description, due_at: due ? new Date(due).toISOString() : null, max_score: 100, is_published: true }); setMessage(result.error ? result.error.message : "Assignment published for students."); if (!result.error) onSaved(); }; const grade = async (submission: Submission) => { const score = window.prompt("Score out of 100", submission.score?.toString() || ""); if (score === null) return; const feedback = window.prompt("Feedback", submission.feedback || "") || ""; await supabase.from("assignment_submissions").update({ score: Number(score), feedback, status: "graded" }).eq("id", submission.id); onSaved(); }; return <Shell title="Assignments" intro="Publish classwork and review student submissions."><form className="dashboard-panel portal-form" onSubmit={publish}><label>Title<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Algebra practice" required /></label><label>Instructions<textarea value={description} onChange={(event) => setDescription(event.target.value)} required /></label><label>Due date<input type="datetime-local" value={due} onChange={(event) => setDue(event.target.value)} /></label><button className="dashboard-button" type="submit" disabled={!first}>Publish assignment</button>{message && <small className="form-feedback">{message}</small>}</form><div className="assignment-grid">{assignments.map((item) => <article className="dashboard-panel assignment-card" key={item.id}><p className="dashboard-eyebrow">Published assignment</p><h2>{item.title}</h2><p>{item.description}</p><span className="assignment-due">{submissions.filter((row) => row.assignment_id === item.id).length} submissions · Due {item.due_at ? new Date(item.due_at).toLocaleDateString() : "No date"}</span>{submissions.filter((row) => row.assignment_id === item.id).map((row) => <div className="portal-list-row" key={row.id}><div><strong>{students.find((student) => student.id === row.student_id)?.full_name || "Student"}</strong><span>{row.status}{row.score !== null ? ` · ${row.score}/100` : ""}</span></div><button className="dashboard-outline-button" type="button" onClick={() => void grade(row)}>Grade</button></div>)}</article>)}</div></Shell>; }
 
-      <section className="teacher-panel">
-        <div className="panel-heading-row">
-          <div><p className="dashboard-eyebrow">Your assignments</p><h2>Teaching and homeroom classes</h2></div>
-        </div>
-        {assignments.length === 0 ? (
-          <p className="empty-dashboard-state">No teaching assignments have been added yet.</p>
-        ) : (
-          <div className="teacher-assignment-list">
-            {assignments.map((assignment) => (
-              <article className="teacher-assignment-item" key={assignment.id}>
-                <div className="teacher-assignment-icon">M</div>
-                <div><strong>{assignment.subject}</strong><span>Grade {assignment.grade} · Section {assignment.section}</span></div>
-                {assignment.isHomeroom && <span className="homeroom-pill">Homeroom</span>}
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-    </div>
-  );
-}
-
-function TeacherPlaceholder({ item }: { item: TeacherMenuItem }) {
-  return (
-    <div className="dashboard-content-wrap teacher-content-wrap">
-      <section className="feature-empty-state">
-        <span className="feature-empty-icon">{item.icon}</span>
-        <p className="dashboard-eyebrow">Teacher portal module</p>
-        <h2>{item.label}</h2>
-        <p>{item.description} will appear here as the school enables this module.</p>
-        <span className="coming-soon-pill">Coming soon</span>
-      </section>
-    </div>
-  );
-}
+function GradeManager({ teaching, students, grades, onSaved }: { teaching: Teaching[]; students: Student[]; grades: Grade[]; onSaved: () => void }) { const first = teaching[0]; const [studentId, setStudentId] = useState(""); const [score, setScore] = useState(""); const [term, setTerm] = useState("Term 1"); const [remarks, setRemarks] = useState(""); const [message, setMessage] = useState(""); const save = async (event: FormEvent) => { event.preventDefault(); const { data } = await supabase.auth.getUser(); if (!data.user || !first) return; const result = await supabase.from("grade_records").upsert({ teacher_id: data.user.id, student_id: studentId, subject_id: first.subjectId, grade_section_id: first.sectionId, term, score: Number(score), max_score: 100, remarks }, { onConflict: "teacher_id,student_id,subject_id,grade_section_id,term" }); setMessage(result.error ? result.error.message : "Grade saved and visible to the student."); if (!result.error) onSaved(); }; return <Shell title="Grades" intro="Publish results for students in your assigned classes."><form className="dashboard-panel portal-form" onSubmit={save}><label>Student<select value={studentId} onChange={(event) => setStudentId(event.target.value)} required><option value="">Choose a student</option>{students.map((student) => <option key={student.id} value={student.id}>{student.full_name}</option>)}</select></label><label>Term<input value={term} onChange={(event) => setTerm(event.target.value)} required /></label><label>Score<input type="number" min="0" max="100" value={score} onChange={(event) => setScore(event.target.value)} required /></label><label>Remarks<textarea value={remarks} onChange={(event) => setRemarks(event.target.value)} /></label><button className="dashboard-button" type="submit" disabled={!first}>Save grade</button>{message && <small className="form-feedback">{message}</small>}</form><div className="dashboard-panel table-panel"><div className="portal-list">{grades.map((grade) => <div className="portal-list-row" key={grade.id}><div><strong>{students.find((student) => student.id === grade.student_id)?.full_name || "Student"}</strong><span>{grade.term}{grade.remarks ? ` · ${grade.remarks}` : ""}</span></div><strong>{grade.score}/{grade.max_score}</strong></div>)}</div></div></Shell>; }
+function AnnouncementManager() { const [title, setTitle] = useState(""); const [message, setMessage] = useState(""); const [feedback, setFeedback] = useState(""); const publish = async (event: FormEvent) => { event.preventDefault(); const result = await supabase.from("announcements").insert({ title, message, audience: "all_students", is_published: true, published_at: new Date().toISOString() }); setFeedback(result.error ? result.error.message : "Announcement published for students."); if (!result.error) { setTitle(""); setMessage(""); } }; return <Shell title="Announcements" intro="Publish school updates that students can read from their portal."><form className="dashboard-panel portal-form" onSubmit={publish}><label>Title<input value={title} onChange={(event) => setTitle(event.target.value)} required /></label><label>Message<textarea value={message} onChange={(event) => setMessage(event.target.value)} required /></label><button className="dashboard-button" type="submit">Publish announcement</button>{feedback && <small className="form-feedback">{feedback}</small>}</form></Shell>; }
+function Profile({ name, teaching }: { name: string; teaching: Teaching[] }) { return <Shell title="My Profile" intro="Your teacher account and current responsibilities."><div className="dashboard-panel profile-summary-card"><span className="dashboard-avatar">{name.charAt(0).toUpperCase()}</span><h2>{name}</h2><p>Teacher · Mathematics</p><p>{teaching.map((item) => `Grade ${item.grade}${item.section}`).join(", ") || "No class assignment"}</p></div></Shell>; }

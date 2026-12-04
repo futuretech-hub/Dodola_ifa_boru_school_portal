@@ -1704,3 +1704,46 @@ a {
     padding-top: 20px;
   }
 }
+
+/* Integrated student and teacher feature modules */
+.compact-stat-grid { margin-top: 18px; }
+.table-panel { margin-top: 18px; }
+.assignment-grid { display: grid; gap: 18px; margin-top: 18px; }
+.assignment-card { display: grid; gap: 14px; }
+.assignment-card h2 { margin: 0; color: var(--blue-950); }
+.assignment-card > p { margin: 0; color: var(--muted); line-height: 1.6; }
+.assignment-due { color: var(--blue-700); font-size: .82rem; font-weight: 800; }
+.portal-list { display: grid; gap: 9px; margin-top: 16px; }
+.portal-list-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 58px; padding: 12px 14px; border-radius: 13px; background: #edf6ff; }
+.portal-list-row > div { display: grid; gap: 4px; min-width: 0; }
+.portal-list-row strong { color: var(--blue-950); }
+.portal-list-row span { color: var(--muted); font-size: .82rem; }
+.portal-form { display: grid; gap: 14px; margin-top: 18px; }
+.portal-form label { display: grid; gap: 7px; color: var(--blue-950); font-size: .8rem; font-weight: 800; }
+.portal-form input, .portal-form select, .portal-form textarea { width: 100%; min-height: 45px; padding: 11px 13px; border: 1px solid #c4dcf5; border-radius: 11px; background: #fff; color: var(--blue-950); font: inherit; }
+.portal-form textarea { min-height: 96px; resize: vertical; }
+.portal-form input:focus, .portal-form select:focus, .portal-form textarea:focus { border-color: var(--blue-500); outline: 3px solid rgba(22, 139, 250, .14); }
+.form-feedback { color: var(--blue-700); font-weight: 700; }
+.status-pill { display: inline-flex; width: fit-content; align-items: center; padding: 6px 10px; border-radius: 999px; font-size: .72rem; font-weight: 800; text-transform: capitalize; }
+.status-present { background: #d8f2e7; color: #137148; }
+.status-absent { background: #ffe1e1; color: #a52e2e; }
+.status-late { background: #fff0ce; color: #936100; }
+.status-excused, .status-pending { background: #e5effc; color: var(--blue-700); }
+.feedback-box { padding: 13px 15px; border-left: 3px solid var(--blue-500); border-radius: 9px; background: #edf6ff; color: var(--muted); }
+.feedback-box strong { color: var(--blue-950); }
+.feedback-box p { margin: 5px 0 0; }
+.report-summary { margin-bottom: 18px; }
+.attendance-editor { margin: 4px 0; }
+.attendance-editor .portal-list-row select { min-height: 36px; padding: 6px 9px; }
+.teacher-content-wrap .teacher-hero { margin-bottom: 18px; }
+.teacher-content-wrap .dashboard-panel + .dashboard-panel { margin-top: 18px; }
+@media (max-width: 680px) {
+  .portal-list-row { align-items: flex-start; flex-wrap: wrap; }
+  .portal-list-row > button, .portal-list-row > select { margin-left: auto; }
+  .assignment-card .panel-heading-row { flex-wrap: wrap; }
+}
+
+.profile-summary-card { display: grid; gap: 9px; align-items: start; }
+.profile-summary-card h2, .profile-summary-card p { margin: 0; }
+.profile-summary-card h2 { color: var(--blue-950); }
+.profile-summary-card p { color: var(--muted); }
