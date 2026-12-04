@@ -36,3 +36,10 @@ After running the migration:
 9. Log back in as the teacher and grade the submission from the Assignments page.
 
 If a student is still shown as under review, verify that the student application is `approved`, the profile account status is `active`, and the Auth email matches the generated email exactly.
+
+
+## Homeroom admission and dropout workflow
+
+The teacher's **Admissions** menu only shows pending requests matching the teacher's current homeroom grade and section. Clicking **Approve** runs `approve_student_application`, which atomically marks the application approved, activates the student's profile, and creates an active enrollment for the current academic year.
+
+From **Students**, the homeroom teacher can click **Deactivate** for a dropout. This calls `deactivate_student`, sets the profile account status to `disabled`, and changes the enrollment to `withdrawn`. It does not delete the student, grades, attendance, assignments, or submissions. The student can no longer enter the portal because the student dashboard requires an active account.

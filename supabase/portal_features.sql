@@ -248,3 +248,104 @@ where teacher.full_name = 'Math Teacher' and teacher.role = 'teacher'
 on conflict do nothing;
 
 select 'Portal feature migration completed. Teachers can take attendance, publish assignments, and enter grades; students can view attendance, submit assignments, and view grades.' as result;
+
+-- Homeroom admissions and safe student deactivation.
+-- Approval activates the account and creates the active enrollment atomically.
+
+drop policy if exists "Homeroom teachers can read pending applications" on public.student_applications;
+create policy "Homeroom teachers can read pending applications"
+on public.student_applications for select to authenticated
+using (
+  user_id = auth.uid()
+  or exists (
+    select 1
+    from public.grade_sections section
+    join public.academic_years year on year.id = section.academic_year_id and year.is_current = true
+    join public.homeroom_assignments homeroom on homeroom.grade_section_id = section.id
+    where homeroom.teacher_id = auth.uid()
+      and student_applications.status = 'pending'
+      and section.grade = student_applications.grade
+      and section.section = student_applications.section
+  )
+);
+
+drop policy if exists "Homeroom teachers can update applications" on public.student_applications;
+create policy "Homeroom teachers can update applications"
+on public.student_applications for update to authenticated
+using (
+  status = 'pending'
+  and exists (
+    select 1
+    from public.grade_sections section
+    join public.academic_years year on year.id = section.academic_year_id and year.is_current = true
+    join public.homeroom_assignments homeroom on homeroom.grade_section_id = section.id
+    where homeroom.teacher_id = auth.uid()
+      and section.grade = student_applications.grade
+      and section.section = student_applications.section
+  )
+)
+with check (status in ('approved', 'rejected', 'returned_for_correction'));
+
+create or replace function public.approve_student_application(p_application_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  application_row public.student_applications%rowtype;
+  section_row public.grade_sections%rowtype;
+  year_id uuid;
+begin
+  select * into application_row
+  from public.student_applications
+  where id = p_application_id and status = 'pending';
+  if not found then raise exception 'Registration request is not pending or does not exist'; end if;
+
+  select section.* into section_row
+  from public.grade_sections section
+  join public.academic_years year on year.id = section.academic_year_id and year.is_current = true
+  join public.homeroom_assignments homeroom on homeroom.grade_section_id = section.id
+  where homeroom.teacher_id = auth.uid()
+    and section.grade = application_row.grade
+    and section.section = application_row.section;
+  if not found then raise exception 'You can only approve requests for your homeroom class'; end if;
+
+  select academic_year_id into year_id from public.grade_sections where id = section_row.id;
+  update public.student_applications
+  set status = 'approved', reviewed_by = auth.uid(), reviewed_at = now(), updated_at = now()
+  where id = application_row.id;
+  update public.profiles set account_status = 'active', updated_at = now() where id = application_row.user_id and role = 'student';
+  insert into public.student_enrollments (student_id, academic_year_id, grade_section_id, status)
+  values (application_row.user_id, year_id, section_row.id, 'active')
+  on conflict (student_id, academic_year_id) do update set grade_section_id = excluded.grade_section_id, status = 'active';
+end;
+$$;
+
+grant execute on function public.approve_student_application(uuid) to authenticated;
+
+create or replace function public.deactivate_student(p_student_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not exists (
+    select 1
+    from public.student_enrollments enrollment
+    join public.homeroom_assignments homeroom on homeroom.grade_section_id = enrollment.grade_section_id
+    where enrollment.student_id = p_student_id
+      and enrollment.status = 'active'
+      and homeroom.teacher_id = auth.uid()
+  ) then
+    raise exception 'You can only deactivate a student in your homeroom class';
+  end if;
+  update public.profiles set account_status = 'disabled', updated_at = now() where id = p_student_id and role = 'student';
+  update public.student_enrollments set status = 'withdrawn' where student_id = p_student_id and status = 'active';
+end;
+$$;
+
+grant execute on function public.deactivate_student(uuid) to authenticated;
+
+select 'Homeroom admissions and safe student deactivation are ready.' as result;
