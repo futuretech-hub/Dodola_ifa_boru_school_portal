@@ -28,12 +28,13 @@ After running the migration:
 1. Log in as `Math Teacher`.
 2. Open **Attendance**, choose Grade 11A, mark the student, and click **Save attendance**.
 3. Open **Assignments**, publish an assignment, and review/grade student submissions.
-4. Open **Grades**, choose Samuel, enter a score, and save it.
+4. Open **Grades**, choose a class, subject, and term. Enter scores directly in the spreadsheet-style rows and click **Save gradebook**. Existing rows remain editable. Use **Download CSV** to export the visible term gradebook.
 5. Open **Announcements** and publish a student-facing update.
 6. Log out and log in as `Samuel Alemu Gebre`.
 7. Confirm the student can see the attendance record, assignment, announcement, grade, and report summary.
 8. Open **Assignments**, write a submission, and click **Submit assignment**.
 9. Log back in as the teacher and grade the submission from the Assignments page.
+10. As a homeroom teacher, open **Grades** to review the read-only **All subject grades for this class** table. Homeroom access does not grant permission to edit another teacher’s subject records.
 
 If a student is still shown as under review, verify that the student application is `approved`, the profile account status is `active`, and the Auth email matches the generated email exactly.
 
@@ -43,3 +44,10 @@ If a student is still shown as under review, verify that the student application
 The teacher's **Admissions** menu only shows pending requests matching the teacher's current homeroom grade and section. Clicking **Approve** runs `approve_student_application`, which atomically marks the application approved, activates the student's profile, and creates an active enrollment for the current academic year.
 
 From **Students**, the homeroom teacher can click **Deactivate** for a dropout. This calls `deactivate_student`, sets the profile account status to `disabled`, and changes the enrollment to `withdrawn`. It does not delete the student, grades, attendance, assignments, or submissions. The student can no longer enter the portal because the student dashboard requires an active account.
+
+
+## Gradebook workflow
+
+Subject teachers only receive editable rows for their own `teacher_assignments` records. The class selector is limited to assigned sections, and the subject selector is limited to the selected section. Saving performs a Supabase `upsert` using the existing unique key, so entering a score again edits the same grade instead of creating a duplicate. Students can see all subject grade records allowed by RLS in their Grades and Report Card views.
+
+The CSV export is generated in the browser and includes student name, class, subject, term, score, maximum score, and remarks. No service-role credential is used by the export or by the browser grade entry. Apply the latest `supabase/portal_features.sql` migration after the base schema and teacher setup; it adds the homeroom read-only grade policy.

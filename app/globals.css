@@ -1753,3 +1753,28 @@ a {
 .danger-button { border-color: #efb1b1; color: #a52e2e; }
 .danger-button:hover, .danger-button:focus-visible { border-color: #d87575; background: #fff0f0; color: #8c2020; }
 @media (max-width: 560px) { .request-actions { width: 100%; justify-content: flex-start; } }
+
+/* Spreadsheet-style gradebook */
+.gradebook-toolbar { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+.gradebook-toolbar label { display: grid; gap: 7px; min-width: 150px; color: var(--blue-950); font-size: .78rem; font-weight: 800; }
+.gradebook-toolbar input, .gradebook-toolbar select { min-height: 43px; padding: 9px 11px; border: 1px solid #c4dcf5; border-radius: 10px; background: #fff; color: var(--blue-950); font: inherit; }
+.gradebook-toolbar .dashboard-button, .gradebook-toolbar .dashboard-outline-button { margin-left: auto; }
+.gradebook-toolbar .dashboard-outline-button { margin-left: 0; }
+.gradebook-message { margin: 12px 0 0; }
+.gradebook-panel { margin-top: 18px; padding: 0; overflow: hidden; }
+.gradebook-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 24px 16px; }
+.gradebook-heading h2 { margin: 0; color: var(--blue-950); font-size: 1.25rem; }
+.gradebook-heading > span { color: var(--muted); font-size: .8rem; font-weight: 800; }
+.gradebook-scroll { overflow-x: auto; }
+.gradebook-table { width: 100%; min-width: 650px; border-collapse: collapse; text-align: left; }
+.gradebook-table th { padding: 11px 18px; background: #edf6ff; color: var(--blue-700); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; }
+.gradebook-table td { padding: 12px 18px; border-top: 1px solid #e5eff9; color: var(--muted); font-size: .88rem; }
+.gradebook-table td strong { color: var(--blue-950); }
+.gradebook-table input { width: 110px; min-height: 38px; padding: 7px 10px; border: 1px solid #b9d5f2; border-radius: 8px; color: var(--blue-950); font: inherit; font-weight: 700; }
+.gradebook-table input:focus { border-color: var(--blue-500); outline: 3px solid rgba(22, 139, 250, .14); }
+.homeroom-grade-panel { margin-bottom: 20px; }
+@media (max-width: 700px) {
+  .gradebook-toolbar .dashboard-button, .gradebook-toolbar .dashboard-outline-button { margin-left: 0; }
+  .gradebook-toolbar label { flex: 1 1 145px; }
+  .gradebook-heading { align-items: flex-start; padding-inline: 18px; }
+}

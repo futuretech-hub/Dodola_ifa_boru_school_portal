@@ -349,3 +349,22 @@ $$;
 grant execute on function public.deactivate_student(uuid) to authenticated;
 
 select 'Homeroom admissions and safe student deactivation are ready.' as result;
+
+-- Homeroom teachers may review every subject grade for students in their homeroom.
+drop policy if exists "Homeroom teachers can read all class grades" on public.grade_records;
+create policy "Homeroom teachers can read all class grades"
+on public.grade_records for select to authenticated
+using (
+  student_id = auth.uid()
+  or exists (
+    select 1
+    from public.student_enrollments enrollment
+    join public.homeroom_assignments homeroom on homeroom.grade_section_id = enrollment.grade_section_id
+    where enrollment.student_id = grade_records.student_id
+      and enrollment.grade_section_id = grade_records.grade_section_id
+      and enrollment.status = 'active'
+      and homeroom.teacher_id = auth.uid()
+  )
+);
+
+select 'Spreadsheet gradebook permissions are ready.' as result;
