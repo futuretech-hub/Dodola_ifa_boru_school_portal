@@ -368,3 +368,78 @@ using (
 );
 
 select 'Spreadsheet gradebook permissions are ready.' as result;
+
+-- Teacher learning materials and the private-to-the-portal storage workflow.
+create table if not exists public.teacher_materials (
+  id uuid primary key default gen_random_uuid(),
+  teacher_id uuid not null references public.profiles(id) on delete cascade,
+  subject_id uuid not null references public.subjects(id) on delete restrict,
+  grade_section_id uuid not null references public.grade_sections(id) on delete cascade,
+  title text not null check (char_length(trim(title)) between 1 and 160),
+  description text not null default '',
+  file_path text not null,
+  file_name text not null,
+  file_type text not null default 'application/octet-stream',
+  file_size bigint not null default 0 check (file_size >= 0),
+  is_published boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists teacher_materials_section_created_idx
+  on public.teacher_materials(grade_section_id, created_at desc);
+
+alter table public.teacher_materials enable row level security;
+grant select, insert, update, delete on public.teacher_materials to authenticated;
+
+drop policy if exists "Teachers manage their learning materials" on public.teacher_materials;
+create policy "Teachers manage their learning materials"
+on public.teacher_materials for all to authenticated
+using (
+  teacher_id = auth.uid()
+  and exists (
+    select 1 from public.teacher_assignments assignment
+    where assignment.teacher_id = auth.uid()
+      and assignment.subject_id = teacher_materials.subject_id
+      and assignment.grade_section_id = teacher_materials.grade_section_id
+  )
+)
+with check (
+  teacher_id = auth.uid()
+  and exists (
+    select 1 from public.teacher_assignments assignment
+    where assignment.teacher_id = auth.uid()
+      and assignment.subject_id = teacher_materials.subject_id
+      and assignment.grade_section_id = teacher_materials.grade_section_id
+  )
+);
+
+drop policy if exists "Students read published learning materials" on public.teacher_materials;
+create policy "Students read published learning materials"
+on public.teacher_materials for select to authenticated
+using (is_published and public.student_in_section(grade_section_id));
+
+insert into storage.buckets (id, name, public)
+values ('learning-materials', 'learning-materials', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "Teachers upload learning materials" on storage.objects;
+create policy "Teachers upload learning materials"
+on storage.objects for insert to authenticated
+with check (
+  bucket_id = 'learning-materials'
+  and (storage.foldername(name))[1] = auth.uid()::text
+  and public.is_teacher()
+);
+
+drop policy if exists "Teachers update learning materials" on storage.objects;
+create policy "Teachers update learning materials"
+on storage.objects for update to authenticated
+using (bucket_id = 'learning-materials' and (storage.foldername(name))[1] = auth.uid()::text)
+with check (bucket_id = 'learning-materials' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "Teachers delete learning materials" on storage.objects;
+create policy "Teachers delete learning materials"
+on storage.objects for delete to authenticated
+using (bucket_id = 'learning-materials' and (storage.foldername(name))[1] = auth.uid()::text and public.is_teacher());
+
+select 'Teacher learning materials and storage are ready.' as result;

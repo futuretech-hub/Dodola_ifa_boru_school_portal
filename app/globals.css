@@ -1778,3 +1778,73 @@ a {
   .gradebook-toolbar label { flex: 1 1 145px; }
   .gradebook-heading { align-items: flex-start; padding-inline: 18px; }
 }
+
+/* Theme controls and shared learning-material cards */
+.topbar-tools { display: flex; align-items: center; margin-left: auto; }
+.theme-toggle { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 8px 12px; border: 1px solid rgba(22, 107, 210, .22); border-radius: 999px; background: var(--surface, #fff); color: var(--ink); font-size: .76rem; font-weight: 800; white-space: nowrap; }
+.theme-toggle:hover, .theme-toggle:focus-visible { border-color: var(--blue-500); outline: 3px solid rgba(22, 139, 250, .14); }
+.theme-toggle span:first-child { font-size: 1.05rem; line-height: 1; }
+.landing-theme-toggle { position: fixed; top: 22px; right: 22px; z-index: 20; }
+.field-hint, .file-picker-note { color: var(--muted); font-size: .72rem; font-weight: 500; }
+.file-picker-label input[type="file"] { min-height: auto; padding: 10px; background: var(--surface, #fff); cursor: pointer; }
+.file-picker-note { display: block; margin-top: -2px; }
+.material-upload-form { margin-bottom: 18px; }
+.material-list { display: grid; gap: 9px; padding: 0 20px 20px; }
+.material-item { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 13px 15px; border: 1px solid rgba(22, 107, 210, .14); border-radius: 13px; background: var(--surface, #fff); color: inherit; transition: border-color .18s ease, transform .18s ease, box-shadow .18s ease; }
+a.material-item:hover, a.material-item:focus-visible { border-color: var(--blue-500); box-shadow: 0 8px 20px rgba(5, 48, 117, .1); transform: translateY(-1px); outline: none; }
+.material-icon { display: grid; flex: 0 0 38px; width: 38px; height: 38px; place-items: center; border-radius: 11px; background: var(--blue-100); color: var(--blue-700); font-size: 1.2rem; font-weight: 800; }
+.material-item > span:nth-child(2) { display: grid; min-width: 0; gap: 3px; }
+.material-item strong { overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+.material-item small { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.material-arrow { margin-left: auto; color: var(--blue-700); font-size: .78rem; font-weight: 800; white-space: nowrap; }
+.student-material-list { display: grid; gap: 12px; }
+.student-material-list .material-item { padding: 17px 18px; }
+.student-material-list .material-item small { white-space: normal; }
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --blue-950: #e5efff;
+  --blue-900: #a8caff;
+  --blue-700: #69adff;
+  --blue-500: #4b9bff;
+  --blue-100: #1d3962;
+  --ink: #edf5ff;
+  --muted: #aabbd3;
+  --background: #0b1424;
+  --foreground: #e5efff;
+  --surface: #111f34;
+}
+html[data-theme="dark"], html[data-theme="dark"] body { background: var(--background); color: var(--foreground); }
+html[data-theme="dark"] .student-main-area, html[data-theme="dark"] .teacher-main-area { background: #0b1424; }
+html[data-theme="dark"] .student-topbar { background: #111f34; border-bottom-color: #263b58; }
+html[data-theme="dark"] .student-sidebar { background: #101e32; border-right-color: #263b58; }
+html[data-theme="dark"] .sidebar-nav-item, html[data-theme="dark"] .sidebar-label, html[data-theme="dark"] .sidebar-brand span { color: #aabbd3; }
+html[data-theme="dark"] .sidebar-nav-item:hover, html[data-theme="dark"] .sidebar-nav-item:focus-visible { background: #1b3150; color: #edf5ff; }
+html[data-theme="dark"] .sidebar-nav-item.is-active { background: #19487e; color: #fff; }
+html[data-theme="dark"] .dashboard-panel, html[data-theme="dark"] .dashboard-stat-card, html[data-theme="dark"] .teacher-panel, html[data-theme="dark"] .dashboard-welcome, html[data-theme="dark"] .feature-empty-state { background: #111f34; border-color: #263b58; box-shadow: 0 14px 32px rgba(0, 0, 0, .16); }
+html[data-theme="dark"] .dashboard-panel h2, html[data-theme="dark"] .dashboard-panel h3, html[data-theme="dark"] .dashboard-stat-card strong, html[data-theme="dark"] .teacher-panel h2, html[data-theme="dark"] .topbar-heading h1, html[data-theme="dark"] .topbar-account-copy strong, html[data-theme="dark"] .material-item strong { color: #edf5ff; }
+html[data-theme="dark"] .dashboard-panel p, html[data-theme="dark"] .dashboard-stat-card span, html[data-theme="dark"] .teacher-panel span { color: #aabbd3; }
+html[data-theme="dark"] .portal-form label, html[data-theme="dark"] .gradebook-toolbar label { color: #d9e8ff; }
+html[data-theme="dark"] .portal-form input, html[data-theme="dark"] .portal-form select, html[data-theme="dark"] .portal-form textarea, html[data-theme="dark"] .gradebook-toolbar input, html[data-theme="dark"] .gradebook-toolbar select, html[data-theme="dark"] .gradebook-table input { background: #0b1424; border-color: #385579; color: #edf5ff; }
+html[data-theme="dark"] .gradebook-table th { background: #1a3558; color: #bcd9ff; }
+html[data-theme="dark"] .gradebook-table td { border-top-color: #263b58; color: #aabbd3; }
+html[data-theme="dark"] .gradebook-table td strong { color: #edf5ff; }
+html[data-theme="dark"] .portal-list-row, html[data-theme="dark"] .announcement-item { border-color: #263b58; }
+html[data-theme="dark"] .theme-toggle { background: #1b3150; border-color: #385579; color: #edf5ff; }
+html[data-theme="dark"] .material-item { background: #162943; border-color: #2c4769; }
+html[data-theme="dark"] .material-icon { background: #23446f; color: #a8caff; }
+html[data-theme="dark"] .auth-stage { background: #111f34; border-color: #263b58; }
+html[data-theme="dark"] .auth-panel { background: #111f34; }
+html[data-theme="dark"] .auth-heading h2, html[data-theme="dark"] .auth-heading p:not(.panel-kicker) { color: #edf5ff; }
+html[data-theme="dark"] .auth-form input { background: #0b1424; border-color: #385579; color: #edf5ff; }
+html[data-theme="dark"] .auth-form input::placeholder { color: #7f96b7; }
+html[data-theme="dark"] .portal-landing { background: radial-gradient(circle at 12% 18%, rgba(73, 141, 224, .2), transparent 28rem), linear-gradient(145deg, #0b1424 0%, #101f35 100%); }
+
+@media (max-width: 760px) {
+  .topbar-tools { margin-left: auto; margin-right: 8px; }
+  .theme-toggle { padding-inline: 10px; }
+  .theme-toggle span:last-child { display: none; }
+  .landing-theme-toggle { top: 12px; right: 12px; }
+  .material-item { align-items: flex-start; }
+  .material-arrow { padding-top: 4px; }
+}

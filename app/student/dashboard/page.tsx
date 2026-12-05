@@ -4,11 +4,13 @@ import Image from "next/image";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
-type PortalSection = "overview" | "attendance" | "grades" | "assignments" | "report-card" | "meal-card" | "announcements";
+type PortalSection = "overview" | "attendance" | "grades" | "assignments" | "materials" | "report-card" | "meal-card" | "announcements";
 type MenuItem = { id: PortalSection; label: string; icon: string; description: string };
 type Assignment = { id: string; title: string; description: string; due_at: string | null; max_score: number; subject_id: string; submitted?: Submission };
 type Submission = { id: string; submission_text: string; status: string; score: number | null; feedback: string | null };
+type Material = { id: string; title: string; description: string; file_path: string; file_name: string; file_type: string; file_size: number; subject_id: string; created_at: string };
 type GradeRecord = { id: string; term: string; score: number; max_score: number; remarks: string | null; subject_id: string };
 type AttendanceRecord = { id: string; status: string; note: string | null; session_id: string; date?: string; title?: string };
 type DashboardState = {
@@ -22,6 +24,7 @@ type DashboardState = {
   grades: GradeRecord[];
   attendance: AttendanceRecord[];
   announcements: { id: string; title: string; message: string; published_at: string | null }[];
+  materials: Material[];
   subjects: Record<string, string>;
 };
 
@@ -30,6 +33,7 @@ const menuItems: MenuItem[] = [
   { id: "attendance", label: "Attendance", icon: "◷", description: "Track your attendance" },
   { id: "grades", label: "Grades", icon: "▤", description: "View subject grades" },
   { id: "assignments", label: "Assignments", icon: "✓", description: "View and submit classwork" },
+  { id: "materials", label: "Materials", icon: "↧", description: "Download teacher materials" },
   { id: "report-card", label: "Report Card", icon: "▥", description: "Review your academic results" },
   { id: "meal-card", label: "Meal Card", icon: "▣", description: "Your meal card information" },
   { id: "announcements", label: "Announcements", icon: "✦", description: "School updates and notices" },
@@ -48,7 +52,7 @@ export default function StudentDashboard() {
       const { data: userData } = await supabase.auth.getUser();
       if (!userData.user) { router.replace("/"); return; }
       const userId = userData.user.id;
-      const [profileResult, applicationResult, studentProfileResult, assignmentResult, submissionResult, gradeResult, attendanceResult, sessionResult, announcementsResult] = await Promise.all([
+      const [profileResult, applicationResult, studentProfileResult, assignmentResult, submissionResult, gradeResult, attendanceResult, sessionResult, announcementsResult, materialsResult] = await Promise.all([
         supabase.from("profiles").select("full_name, role, account_status").eq("id", userId).single(),
         supabase.from("student_applications").select("status, grade, section").eq("user_id", userId).maybeSingle(),
         supabase.from("student_profiles").select("profile_completed").eq("id", userId).maybeSingle(),
@@ -58,6 +62,7 @@ export default function StudentDashboard() {
         supabase.from("attendance_records").select("id, status, note, session_id").eq("student_id", userId),
         supabase.from("attendance_sessions").select("id, attendance_date, title").order("attendance_date", { ascending: false }),
         supabase.from("announcements").select("id, title, message, published_at").order("published_at", { ascending: false }).limit(8),
+        supabase.from("teacher_materials").select("id, title, description, file_path, file_name, file_type, file_size, subject_id, created_at").order("created_at", { ascending: false }),
       ]);
       if (profileResult.error) { setErrorMessage(`Supabase could not read your profile: ${profileResult.error.message}`); setLoading(false); return; }
       const profile = profileResult.data;
@@ -68,7 +73,7 @@ export default function StudentDashboard() {
       const sessions = sessionResult.data ?? [];
       const sessionMap = new Map(sessions.map((session) => [session.id, session]));
       const attendance = (attendanceResult.data ?? []).map((record) => ({ ...record, date: sessionMap.get(record.session_id)?.attendance_date, title: sessionMap.get(record.session_id)?.title }));
-      const subjectIds = [...new Set([...(assignmentResult.data ?? []).map((row) => row.subject_id), ...(gradeResult.data ?? []).map((row) => row.subject_id)])];
+      const subjectIds = [...new Set([...(assignmentResult.data ?? []).map((row) => row.subject_id), ...(gradeResult.data ?? []).map((row) => row.subject_id), ...(materialsResult.data ?? []).map((row) => row.subject_id)])];
       const subjectResult = subjectIds.length ? await supabase.from("subjects").select("id, name").in("id", subjectIds) : { data: [] as { id: string; name: string }[] };
       const subjects = Object.fromEntries((subjectResult.data ?? []).map((subject) => [subject.id, subject.name]));
       setDashboard({
@@ -82,6 +87,7 @@ export default function StudentDashboard() {
         grades: gradeResult.data ?? [],
         attendance,
         announcements: announcementsResult.data ?? [],
+        materials: materialsResult.data ?? [],
         subjects,
       });
       setLoading(false);
@@ -113,11 +119,12 @@ export default function StudentDashboard() {
         </aside>
         {mobileMenuOpen && <button className="sidebar-overlay" type="button" aria-label="Close student portal menu" onClick={() => setMobileMenuOpen(false)} />}
         <div className="student-main-area">
-          <header className="student-topbar"><button className="mobile-menu-button" type="button" aria-label="Open student portal menu" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((current) => !current)}><span /><span /><span /></button><div className="topbar-heading"><p className="dashboard-eyebrow">Student workspace</p><h1>{activeItem.label}</h1></div><div className="topbar-account"><div className="topbar-account-copy"><strong>{dashboard.fullName}</strong><span>{dashboard.grade ? `Grade ${dashboard.grade} · Section ${dashboard.section}` : "Student"}</span></div><span className="dashboard-avatar">{dashboard.fullName.charAt(0).toUpperCase()}</span></div></header>
+          <header className="student-topbar"><button className="mobile-menu-button" type="button" aria-label="Open student portal menu" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((current) => !current)}><span /><span /><span /></button><div className="topbar-heading"><p className="dashboard-eyebrow">Student workspace</p><h1>{activeItem.label}</h1></div><div className="topbar-tools"><ThemeToggle /></div><div className="topbar-account"><div className="topbar-account-copy"><strong>{dashboard.fullName}</strong><span>{dashboard.grade ? `Grade ${dashboard.grade} · Section ${dashboard.section}` : "Student"}</span></div><span className="dashboard-avatar">{dashboard.fullName.charAt(0).toUpperCase()}</span></div></header>
           {activeSection === "overview" && <Overview dashboard={dashboard} />}
           {activeSection === "attendance" && <AttendanceView dashboard={dashboard} />}
           {activeSection === "grades" && <GradesView dashboard={dashboard} />}
           {activeSection === "assignments" && <AssignmentsView dashboard={dashboard} onSaved={() => window.location.reload()} />}
+          {activeSection === "materials" && <MaterialsView dashboard={dashboard} />}
           {activeSection === "report-card" && <ReportCard dashboard={dashboard} />}
           {activeSection === "meal-card" && <SimpleModule icon="▣" title="Meal Card" text="Meal card balance and serving history will appear here when the school activates meal services." />}
           {activeSection === "announcements" && <Announcements announcements={dashboard.announcements} />}
@@ -145,6 +152,8 @@ function ReportCard({ dashboard }: { dashboard: DashboardState }) { const total 
 function AssignmentsView({ dashboard, onSaved }: { dashboard: DashboardState; onSaved: () => void }) { return <ModuleLayout eyebrow="Classwork" title="Assignments" intro="Read your teacher's instructions and submit your work here."><div className="assignment-grid">{dashboard.assignments.length ? dashboard.assignments.map((assignment) => <AssignmentCard key={assignment.id} assignment={assignment} subject={dashboard.subjects[assignment.subject_id] || "Subject"} onSaved={onSaved} />) : <div className="dashboard-panel"><p className="empty-dashboard-state">No assignments have been published yet.</p></div>}</div></ModuleLayout>; }
 
 function AssignmentCard({ assignment, subject, onSaved }: { assignment: Assignment; subject: string; onSaved: () => void }) { const [text, setText] = useState(assignment.submitted?.submission_text || ""); const [saving, setSaving] = useState(false); const [message, setMessage] = useState(""); const submit = async (event: FormEvent) => { event.preventDefault(); setSaving(true); const { data: user } = await supabase.auth.getUser(); if (!user.user) return; const { error } = await supabase.from("assignment_submissions").upsert({ assignment_id: assignment.id, student_id: user.user.id, submission_text: text, status: "submitted", submitted_at: new Date().toISOString() }, { onConflict: "assignment_id,student_id" }); setMessage(error ? error.message : "Assignment submitted successfully."); setSaving(false); if (!error) onSaved(); }; return <article className="dashboard-panel assignment-card"><div className="panel-heading-row"><div><p className="dashboard-eyebrow">{subject}</p><h2>{assignment.title}</h2></div><span className={`status-pill ${assignment.submitted ? "status-present" : "status-pending"}`}>{assignment.submitted ? assignment.submitted.status : "Not submitted"}</span></div><p>{assignment.description}</p><span className="assignment-due">Due: {assignment.due_at ? new Date(assignment.due_at).toLocaleDateString() : "No due date"} · {assignment.max_score} points</span><form onSubmit={submit} className="portal-form"><textarea value={text} onChange={(event) => setText(event.target.value)} placeholder="Write your answer or submission note…" required /><button className="dashboard-button" type="submit" disabled={saving}>{saving ? "Saving…" : "Submit assignment"}</button>{message && <small className="form-feedback">{message}</small>}</form>{assignment.submitted?.feedback && <div className="feedback-box"><strong>Teacher feedback</strong><p>{assignment.submitted.feedback}</p></div>}</article>; }
+
+function MaterialsView({ dashboard }: { dashboard: DashboardState }) { return <ModuleLayout eyebrow="Class resources" title="Materials" intro="Download files and images shared by your teachers."><div className="material-list student-material-list">{dashboard.materials.length ? dashboard.materials.map((material) => { const url = supabase.storage.from("learning-materials").getPublicUrl(material.file_path).data.publicUrl; return <a className="dashboard-panel material-item" key={material.id} href={url} target="_blank" rel="noreferrer"><span className="material-icon">{material.file_type.startsWith("image/") ? "▧" : "▤"}</span><span><strong>{material.title}</strong><small>{dashboard.subjects[material.subject_id] ?? "Subject"} · {material.file_name}{material.description ? ` · ${material.description}` : ""}</small></span><span className="material-arrow">Download ↗</span></a>; }) : <div className="dashboard-panel"><p className="empty-dashboard-state">Your teachers have not shared any materials yet.</p></div>}</div></ModuleLayout>; }
 
 function Announcements({ announcements }: { announcements: DashboardState["announcements"] }) { return <ModuleLayout eyebrow="School communication" title="Announcements" intro="Important messages from Dodola Ifa Boru School."><div className="dashboard-panel"><AnnouncementsList announcements={announcements} /></div></ModuleLayout>; }
 function AnnouncementsList({ announcements }: { announcements: DashboardState["announcements"] }) { return announcements.length ? <div className="announcement-list">{announcements.map((announcement) => <article className="announcement-item" key={announcement.id}><span className="announcement-dot" /><div><h3>{announcement.title}</h3><p>{announcement.message}</p>{announcement.published_at && <time dateTime={announcement.published_at}>{new Date(announcement.published_at).toLocaleDateString()}</time>}</div></article>)}</div> : <p className="empty-dashboard-state">No announcements have been published yet.</p>; }

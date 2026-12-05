@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DecorativeWaves } from "@/components/DecorativeWaves";
 import { studentAuthEmail, supabase } from "@/lib/supabase";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 type Mode = "login" | "register";
 
@@ -265,7 +266,7 @@ export default function Home() {
   const isLogin = mode === "login";
 
   return (
-    <main className="portal-landing">
+    <main className="portal-landing"><div className="landing-theme-toggle"><ThemeToggle /></div>
       <section className="auth-stage" aria-label="Dodola Ifa Boru School Portal">
         <div className="hero-visual">
           <div className="hero-photo" role="img" aria-label="Dodola Ifa Boru school campus" />

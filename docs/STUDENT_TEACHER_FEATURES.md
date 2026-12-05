@@ -51,3 +51,13 @@ From **Students**, the homeroom teacher can click **Deactivate** for a dropout. 
 Subject teachers only receive editable rows for their own `teacher_assignments` records. The class selector is limited to assigned sections, and the subject selector is limited to the selected section. Saving performs a Supabase `upsert` using the existing unique key, so entering a score again edits the same grade instead of creating a duplicate. Students can see all subject grade records allowed by RLS in their Grades and Report Card views.
 
 The CSV export is generated in the browser and includes student name, class, subject, term, score, maximum score, and remarks. No service-role credential is used by the export or by the browser grade entry. Apply the latest `supabase/portal_features.sql` migration after the base schema and teacher setup; it adds the homeroom read-only grade policy.
+
+## Theme modes
+
+The landing page, student portal, and teacher portal share a light/dark mode toggle. The selected mode is stored in the browser under `dodola-theme`, so it remains selected when the user moves between portal pages. The default follows the browser's preferred color scheme when no choice has been saved.
+
+## Teacher learning materials
+
+Run the latest `supabase/portal_features.sql` migration to create the `teacher_materials` table, the public `learning-materials` storage bucket, and the upload/read policies. A teacher opens **Materials**, chooses one of their assigned class/subject combinations, enters a title and optional description, selects an image or supported document up to 10 MB, and clicks **Upload and share material**. The record is visible only to students actively enrolled in that class, while the teacher can manage materials for their own assignments.
+
+Students see shared files under the new **Materials** menu. Selecting a material opens its download link in a new browser tab. The browser upload uses the authenticated Supabase session and never uses a service-role key.
