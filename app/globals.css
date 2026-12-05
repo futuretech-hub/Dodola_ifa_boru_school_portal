@@ -1897,3 +1897,37 @@ html[data-theme="dark"] .profile-menu-logout span { color: #ff9f9f !important; }
 @media (max-width: 1050px) {
   .portal-dashboard-shell .student-portal-layout { min-height: 100vh; }
 }
+
+/* Browser-provided PWA installation control */
+.pwa-install-button {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 1200;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 10px 15px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 999px;
+  background: #0756c5;
+  color: #fff;
+  box-shadow: 0 12px 26px rgba(3, 45, 120, .28);
+  font: inherit;
+  font-size: .82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
+}
+.pwa-install-button:hover, .pwa-install-button:focus-visible {
+  background: #168bfa;
+  box-shadow: 0 14px 30px rgba(3, 45, 120, .36);
+  transform: translateY(-2px);
+}
+.pwa-install-button span { font-size: 1.2rem; line-height: .8; }
+html[data-theme="dark"] .pwa-install-button { background: #168bfa; color: #061d45; border-color: rgba(255, 255, 255, .25); }
+html[data-theme="dark"] .pwa-install-button:hover, html[data-theme="dark"] .pwa-install-button:focus-visible { background: #73bdff; }
+@media (max-width: 520px) {
+  .pwa-install-button { right: 12px; bottom: 12px; min-height: 40px; padding: 9px 13px; }
+}

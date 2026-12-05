@@ -62,6 +62,14 @@ Run the latest `supabase/portal_features.sql` migration to create the `teacher_m
 
 Students see shared files under the new **Materials** menu. Selecting a material opens its download link in a new browser tab. The browser upload uses the authenticated Supabase session and never uses a service-role key.
 
+## Install the portal as a PWA
+
+The portal includes a web app manifest, a service worker, and the school logo at the required app-icon sizes. On a supported Chrome or Edge browser, open the portal over HTTPS, wait for the **Install app** button to appear, and select it. On Android Chrome, use the browser menu and choose **Install app** or **Add to Home screen** if the button is not shown yet. The installed app opens in a standalone window using the school logo.
+
+On iPhone or iPad, open the portal in Safari, tap **Share**, choose **Add to Home Screen**, confirm the name, and tap **Add**. iOS does not expose the same automatic install prompt as Chromium browsers, so the Safari menu is the normal installation path.
+
+The service worker caches the public application shell and static logo for faster repeat launches. Authentication, Supabase requests, grades, attendance, assignments, announcements, and uploaded learning materials still require an available network connection; private portal data is not deliberately cached offline.
+
 ## Top-right profile menu
 
 The left sidebar no longer contains a separate profile item. On desktop, the top-right profile button displays the user's full name; on mobile it displays the first initial. Clicking it opens **Profile** and **Change password**. Students are taken to the existing student profile page, while teachers open the teacher profile section. Password changes use the authenticated Supabase session through `auth.updateUser`.
