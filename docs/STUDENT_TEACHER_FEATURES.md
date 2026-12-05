@@ -64,7 +64,7 @@ Students see shared files under the new **Materials** menu. Selecting a material
 
 ## Install the portal as a PWA
 
-The portal includes a web app manifest, a service worker, and the school logo at the required app-icon sizes. On a supported Chrome or Edge browser, open the portal over HTTPS, wait for the **Install app** button to appear, and select it. On Android Chrome, use the browser menu and choose **Install app** or **Add to Home screen** if the button is not shown yet. The installed app opens in a standalone window using the school logo.
+The portal includes a web app manifest, a service worker, and the untouched original school logo as its PWA icon. On a supported Chrome or Edge browser, open the portal over HTTPS; an **Install Dodola Ifa Boru Portal** suggestion appears as soon as the browser makes installation available. Select **Install app** to add it. On Android Chrome, use the browser menu and choose **Install app** or **Add to Home screen** if the suggestion is not shown yet. The installed app opens in a standalone window using the actual school logo.
 
 On iPhone or iPad, open the portal in Safari, tap **Share**, choose **Add to Home Screen**, confirm the name, and tap **Add**. iOS does not expose the same automatic install prompt as Chromium browsers, so the Safari menu is the normal installation path.
 

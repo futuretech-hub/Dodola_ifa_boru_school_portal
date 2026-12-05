@@ -1,5 +1,5 @@
 const CACHE_NAME = "dodola-ifa-boru-shell-v2";
-const APP_SHELL = ["/", "/images/school-logo.png", "/icons/icon-192.png", "/icons/icon-512.png"];
+const APP_SHELL = ["/", "/images/school-logo.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));

@@ -12,9 +12,7 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#06275d",
     orientation: "any",
     icons: [
-      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/images/school-logo.png", sizes: "640x640", type: "image/jpeg", purpose: "any" },
     ],
   };
 }
