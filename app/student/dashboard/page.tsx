@@ -105,7 +105,7 @@ export default function StudentDashboard() {
 
   const activeItem = menuItems.find((item) => item.id === activeSection) ?? menuItems[0];
   return (
-    <main className="dashboard-shell">
+    <main className="dashboard-shell portal-dashboard-shell">
       <div className="student-portal-layout">
         <aside className={`student-sidebar${mobileMenuOpen ? " is-open" : ""}`}>
           <div className="sidebar-brand"><Image src="/images/school-logo.png" alt="Dodola Ifa Boru School" width={52} height={52} /><div><strong>Dodola Ifa Boru</strong><span>Student portal</span></div></div>
