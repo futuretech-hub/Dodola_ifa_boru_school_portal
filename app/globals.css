@@ -10,6 +10,10 @@
   --muted: #5a719b;
   --background: #eef6ff;
   --foreground: #123d89;
+  --surface: #ffffff;
+  --surface-muted: #edf6ff;
+  --border: #d6e6f7;
+  --focus-ring: rgba(22, 139, 250, .18);
 }
 
 * {
@@ -53,6 +57,15 @@ a {
   white-space: nowrap;
   border: 0;
 }
+
+.route-loading { display: grid; min-height: 100vh; place-items: center; padding: 24px; background: var(--background); color: var(--ink); }
+.route-loading-card, .route-error-card { display: grid; justify-items: center; gap: 14px; width: min(460px, 100%); padding: 34px 28px; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); box-shadow: 0 18px 48px rgba(5, 48, 117, .1); text-align: center; }
+.route-loading-card { color: var(--muted); font-size: .9rem; font-weight: 700; }
+.route-loading-mark { display: grid; width: 52px; height: 52px; place-items: center; border-radius: 16px; background: linear-gradient(135deg, var(--blue-700), var(--blue-950)); color: #fff; font-size: .8rem; font-weight: 900; letter-spacing: .08em; }
+.route-error-card h1 { margin: 0; color: var(--ink); font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.6rem, 4vw, 2.2rem); }
+.route-error-card p:not(.dashboard-eyebrow) { margin: 0; color: var(--muted); line-height: 1.6; }
+.route-error-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 5px; }
+.route-error-actions .dashboard-button, .route-error-actions .dashboard-outline-button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 15px; border-radius: 11px; }
 
 .portal-landing {
   min-height: 100vh;
@@ -1719,6 +1732,8 @@ a {
 .portal-list-row strong { color: var(--blue-950); }
 .portal-list-row span { color: var(--muted); font-size: .82rem; }
 .portal-form { display: grid; gap: 14px; margin-top: 18px; }
+.form-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 4px; border-bottom: 1px solid rgba(22, 107, 210, .12); }
+.form-section-heading h2 { margin: 0; color: var(--ink); font-size: 1.15rem; }
 .portal-form label { display: grid; gap: 7px; color: var(--blue-950); font-size: .8rem; font-weight: 800; }
 .portal-form input, .portal-form select, .portal-form textarea { width: 100%; min-height: 45px; padding: 11px 13px; border: 1px solid #c4dcf5; border-radius: 11px; background: #fff; color: var(--blue-950); font: inherit; }
 .portal-form textarea { min-height: 96px; resize: vertical; }
@@ -1741,6 +1756,7 @@ a {
   .portal-list-row { align-items: flex-start; flex-wrap: wrap; }
   .portal-list-row > button, .portal-list-row > select { margin-left: auto; }
   .assignment-card .panel-heading-row { flex-wrap: wrap; }
+  .form-section-heading { flex-direction: column; }
 }
 
 .profile-summary-card { display: grid; gap: 9px; align-items: start; }
@@ -1813,6 +1829,9 @@ html[data-theme="dark"] {
   --background: #0b1424;
   --foreground: #e5efff;
   --surface: #111f34;
+  --surface-muted: #1a3558;
+  --border: #263b58;
+  --focus-ring: rgba(75, 155, 255, .28);
 }
 html[data-theme="dark"], html[data-theme="dark"] body { background: var(--background); color: var(--foreground); }
 html[data-theme="dark"] .student-main-area, html[data-theme="dark"] .teacher-main-area { background: #0b1424; }
@@ -1839,6 +1858,24 @@ html[data-theme="dark"] .auth-heading h2, html[data-theme="dark"] .auth-heading 
 html[data-theme="dark"] .auth-form input { background: #0b1424; border-color: #385579; color: #edf5ff; }
 html[data-theme="dark"] .auth-form input::placeholder { color: #7f96b7; }
 html[data-theme="dark"] .portal-landing { background: radial-gradient(circle at 12% 18%, rgba(73, 141, 224, .2), transparent 28rem), linear-gradient(145deg, #0b1424 0%, #101f35 100%); }
+html[data-theme="dark"] .portal-list-row,
+html[data-theme="dark"] .announcement-item,
+html[data-theme="dark"] .teacher-assignment-item { background: #162943; }
+html[data-theme="dark"] .stat-icon-light,
+html[data-theme="dark"] .panel-count,
+html[data-theme="dark"] .feature-empty-icon { background: #23446f; color: #bcd9ff; }
+html[data-theme="dark"] .profile-form input,
+html[data-theme="dark"] .profile-password-form input { background: #0b1424; border-color: #385579; color: #edf5ff; }
+html[data-theme="dark"] .profile-progress { background: #1d3962; }
+html[data-theme="dark"] .profile-form label,
+html[data-theme="dark"] .profile-summary-card h2 { color: #edf5ff; }
+html[data-theme="dark"] .select-menu { border-color: #385579; background: #111f34; }
+html[data-theme="dark"] .select-option { color: #c9dcf7; }
+html[data-theme="dark"] .select-option:hover,
+html[data-theme="dark"] .select-option:focus-visible,
+html[data-theme="dark"] .select-option.is-selected { background: #23446f; color: #edf5ff; }
+html[data-theme="dark"] .portal-form input::placeholder,
+html[data-theme="dark"] .portal-form textarea::placeholder { color: #7f96b7; }
 
 @media (max-width: 760px) {
   .topbar-tools { margin-left: auto; margin-right: 8px; }
@@ -1865,6 +1902,10 @@ html[data-theme="dark"] .portal-landing { background: radial-gradient(circle at 
 .profile-menu-item { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 42px; padding: 9px 8px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); text-align: left; font-weight: 700; }
 .profile-menu-item:hover, .profile-menu-item:focus-visible { background: var(--blue-100); outline: none; }
 .profile-menu-item span { width: 20px; color: var(--blue-700); text-align: center; }
+.profile-menu-theme { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; margin: 4px 0; padding: 8px; border-top: 1px solid rgba(22, 107, 210, .12); border-bottom: 1px solid rgba(22, 107, 210, .12); }
+.profile-menu-theme > span { display: grid; gap: 2px; color: var(--ink); font-size: .76rem; }
+.profile-menu-theme small { color: var(--muted); font-size: .68rem; font-weight: 500; }
+.profile-menu-theme .theme-toggle { min-height: 34px; padding: 7px 9px; font-size: .7rem; }
 .profile-menu-message { margin: 8px 8px 2px; color: var(--blue-700); font-size: .75rem; font-weight: 700; }
 .profile-password-form { display: grid; gap: 10px; }
 .profile-password-form .profile-menu-heading { margin-bottom: 2px; }

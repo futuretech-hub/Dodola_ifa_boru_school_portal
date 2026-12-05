@@ -171,6 +171,7 @@ export default function Home() {
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResetting, setIsResetting] = useState(false);
 
   const switchMode = (nextMode: Mode) => {
     setMode(nextMode);
@@ -179,6 +180,15 @@ export default function Home() {
     setErrorMessage("");
     setShowPassword(false);
     setShowConfirmPassword(false);
+  };
+
+  const handlePasswordReset = async () => {
+    const fullName = String((document.getElementById("full-name") as HTMLInputElement | null)?.value ?? "").trim();
+    if (!fullName) { setErrorMessage("Enter your full name first, then choose Forgot password."); return; }
+    setErrorMessage(""); setStatusMessage(""); setIsResetting(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(studentAuthEmail(fullName), { redirectTo: window.location.origin });
+    setStatusMessage(error ? "We could not send a reset link. Check your name and try again." : "If an account matches that name, a password reset link has been sent.");
+    setIsResetting(false);
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -386,8 +396,8 @@ export default function Home() {
             )}
 
             {isLogin && (
-              <button className="forgot-button" type="button">
-                Forgot Password
+              <button className="forgot-button" type="button" onClick={() => void handlePasswordReset()} disabled={isResetting}>
+                {isResetting ? "Sending reset link…" : "Forgot password?"}
               </button>
             )}
 
@@ -396,8 +406,8 @@ export default function Home() {
               <span>{isLogin ? "Log In" : "Register"}</span>
             </button>
 
-            {(submitted || errorMessage) && (
-              <p className="form-status" role="status">
+            {(submitted || errorMessage || statusMessage) && (
+              <p className="form-status" role={errorMessage ? "alert" : "status"}>
                 {errorMessage || statusMessage}
               </p>
             )}
