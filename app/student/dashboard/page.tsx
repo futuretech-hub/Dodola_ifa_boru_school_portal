@@ -112,14 +112,12 @@ export default function StudentDashboard() {
           <nav className="sidebar-nav" aria-label="Student portal menu">
             <p className="sidebar-label">Student workspace</p>
             {menuItems.map((item) => <button className={`sidebar-nav-item${activeSection === item.id ? " is-active" : ""}`} key={item.id} type="button" aria-current={activeSection === item.id ? "page" : undefined} onClick={() => selectSection(item.id)}><span className="sidebar-icon" aria-hidden="true">{item.icon}</span><span>{item.label}</span></button>)}
-            <p className="sidebar-label sidebar-label-secondary">Account</p>
-            <button className="sidebar-nav-item sidebar-logout" type="button" onClick={signOut}><span className="sidebar-icon">↪</span><span>Log out</span></button>
           </nav>
           <div className="sidebar-bottom"><div className="sidebar-help-card"><span className="sidebar-help-icon">?</span><div><strong>Need help?</strong><span>Contact your school office.</span></div></div></div>
         </aside>
         {mobileMenuOpen && <button className="sidebar-overlay" type="button" aria-label="Close student portal menu" onClick={() => setMobileMenuOpen(false)} />}
         <div className="student-main-area">
-          <header className="student-topbar"><button className="mobile-menu-button" type="button" aria-label="Open student portal menu" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((current) => !current)}><span /><span /><span /></button><div className="topbar-heading"><p className="dashboard-eyebrow">Student workspace</p><h1>{activeItem.label}</h1></div><div className="topbar-tools"><ThemeToggle /></div><ProfileMenu name={dashboard.fullName} onProfile={() => router.push("/student/profile")} /></header>
+          <header className="student-topbar"><button className="mobile-menu-button" type="button" aria-label="Open student portal menu" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((current) => !current)}><span /><span /><span /></button><div className="topbar-heading"><p className="dashboard-eyebrow">Student workspace</p><h1>{activeItem.label}</h1></div><div className="topbar-tools"><ThemeToggle /></div><ProfileMenu name={dashboard.fullName} onProfile={() => router.push("/student/profile")} onSignOut={signOut} /></header>
           {activeSection === "overview" && <Overview dashboard={dashboard} />}
           {activeSection === "attendance" && <AttendanceView dashboard={dashboard} />}
           {activeSection === "grades" && <GradesView dashboard={dashboard} />}

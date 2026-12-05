@@ -1882,3 +1882,8 @@ html[data-theme="dark"] .profile-menu-item:hover, html[data-theme="dark"] .profi
   .profile-menu-trigger { gap: 3px; padding: 4px; }
   .profile-menu-chevron { font-size: .85rem; }
 }
+
+.profile-menu-logout { color: #a52e2e !important; }
+.profile-menu-logout span { color: #a52e2e !important; }
+html[data-theme="dark"] .profile-menu-logout { color: #ff9f9f !important; }
+html[data-theme="dark"] .profile-menu-logout span { color: #ff9f9f !important; }

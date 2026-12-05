@@ -6,9 +6,10 @@ import { supabase } from "@/lib/supabase";
 type ProfileMenuProps = {
   name: string;
   onProfile: () => void;
+  onSignOut: () => void;
 };
 
-export function ProfileMenu({ name, onProfile }: ProfileMenuProps) {
+export function ProfileMenu({ name, onProfile, onSignOut }: ProfileMenuProps) {
   const [open, setOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [password, setPassword] = useState("");
@@ -53,6 +54,7 @@ export function ProfileMenu({ name, onProfile }: ProfileMenuProps) {
           <div className="profile-menu-heading"><span className="profile-menu-avatar">{name.charAt(0).toUpperCase()}</span><div><strong>{name}</strong><small>Account settings</small></div></div>
           <button className="profile-menu-item" type="button" role="menuitem" onClick={goToProfile}><span>◎</span>Profile</button>
           <button className="profile-menu-item" type="button" role="menuitem" onClick={showPasswordForm}><span>⌑</span>Change password</button>
+          <button className="profile-menu-item profile-menu-logout" type="button" role="menuitem" onClick={onSignOut}><span>↪</span>Log out</button>
           {message && <p className="profile-menu-message">{message}</p>}
         </> : <form className="profile-password-form" onSubmit={updatePassword}>
           <div className="profile-menu-heading"><span className="profile-menu-avatar">⌑</span><div><strong>Change password</strong><small>Use at least 6 characters</small></div></div>
