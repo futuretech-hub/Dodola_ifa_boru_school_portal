@@ -5,6 +5,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { ProfileMenu } from "@/components/ProfileMenu";
 
 type PortalSection = "overview" | "attendance" | "grades" | "assignments" | "materials" | "report-card" | "meal-card" | "announcements";
 type MenuItem = { id: PortalSection; label: string; icon: string; description: string };
@@ -112,14 +113,13 @@ export default function StudentDashboard() {
             <p className="sidebar-label">Student workspace</p>
             {menuItems.map((item) => <button className={`sidebar-nav-item${activeSection === item.id ? " is-active" : ""}`} key={item.id} type="button" aria-current={activeSection === item.id ? "page" : undefined} onClick={() => selectSection(item.id)}><span className="sidebar-icon" aria-hidden="true">{item.icon}</span><span>{item.label}</span></button>)}
             <p className="sidebar-label sidebar-label-secondary">Account</p>
-            <button className="sidebar-nav-item" type="button" onClick={() => { setMobileMenuOpen(false); router.push("/student/profile"); }}><span className="sidebar-icon">◎</span><span>My Profile</span></button>
             <button className="sidebar-nav-item sidebar-logout" type="button" onClick={signOut}><span className="sidebar-icon">↪</span><span>Log out</span></button>
           </nav>
           <div className="sidebar-bottom"><div className="sidebar-help-card"><span className="sidebar-help-icon">?</span><div><strong>Need help?</strong><span>Contact your school office.</span></div></div></div>
         </aside>
         {mobileMenuOpen && <button className="sidebar-overlay" type="button" aria-label="Close student portal menu" onClick={() => setMobileMenuOpen(false)} />}
         <div className="student-main-area">
-          <header className="student-topbar"><button className="mobile-menu-button" type="button" aria-label="Open student portal menu" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((current) => !current)}><span /><span /><span /></button><div className="topbar-heading"><p className="dashboard-eyebrow">Student workspace</p><h1>{activeItem.label}</h1></div><div className="topbar-tools"><ThemeToggle /></div><div className="topbar-account"><div className="topbar-account-copy"><strong>{dashboard.fullName}</strong><span>{dashboard.grade ? `Grade ${dashboard.grade} · Section ${dashboard.section}` : "Student"}</span></div><span className="dashboard-avatar">{dashboard.fullName.charAt(0).toUpperCase()}</span></div></header>
+          <header className="student-topbar"><button className="mobile-menu-button" type="button" aria-label="Open student portal menu" aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((current) => !current)}><span /><span /><span /></button><div className="topbar-heading"><p className="dashboard-eyebrow">Student workspace</p><h1>{activeItem.label}</h1></div><div className="topbar-tools"><ThemeToggle /></div><ProfileMenu name={dashboard.fullName} onProfile={() => router.push("/student/profile")} /></header>
           {activeSection === "overview" && <Overview dashboard={dashboard} />}
           {activeSection === "attendance" && <AttendanceView dashboard={dashboard} />}
           {activeSection === "grades" && <GradesView dashboard={dashboard} />}

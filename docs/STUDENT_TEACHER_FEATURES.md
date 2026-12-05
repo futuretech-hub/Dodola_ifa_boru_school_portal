@@ -61,3 +61,7 @@ The landing page, student portal, and teacher portal share a light/dark mode tog
 Run the latest `supabase/portal_features.sql` migration to create the `teacher_materials` table, the public `learning-materials` storage bucket, and the upload/read policies. A teacher opens **Materials**, chooses one of their assigned class/subject combinations, enters a title and optional description, selects an image or supported document up to 10 MB, and clicks **Upload and share material**. The record is visible only to students actively enrolled in that class, while the teacher can manage materials for their own assignments.
 
 Students see shared files under the new **Materials** menu. Selecting a material opens its download link in a new browser tab. The browser upload uses the authenticated Supabase session and never uses a service-role key.
+
+## Top-right profile menu
+
+The left sidebar no longer contains a separate profile item. On desktop, the top-right profile button displays the user's full name; on mobile it displays the first initial. Clicking it opens **Profile** and **Change password**. Students are taken to the existing student profile page, while teachers open the teacher profile section. Password changes use the authenticated Supabase session through `auth.updateUser`.
