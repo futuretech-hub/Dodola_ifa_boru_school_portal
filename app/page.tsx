@@ -9,6 +9,8 @@ import { describeQueryError } from "@/lib/query-errors";
 
 type Mode = "login" | "register";
 
+const MIN_PASSWORD_LENGTH = 6;
+
 function UserIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className="field-icon">
@@ -203,7 +205,11 @@ export default function Home() {
 
     if (!fullName || fullName.length < 3) { setErrorMessage("Enter your full name (at least 3 characters)."); setIsSubmitting(false); return; }
 
-    if (password.length < 8) { setErrorMessage("Use a password with at least 8 characters."); setIsSubmitting(false); return; }
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setErrorMessage(`Use a password with at least ${MIN_PASSWORD_LENGTH} characters.`);
+      setIsSubmitting(false);
+      return;
+    }
 
     if (isLogin) {
       const { data: signInData, error } = await supabase.auth.signInWithPassword({
@@ -212,7 +218,12 @@ export default function Home() {
       });
 
       if (error) {
-        setErrorMessage("We could not log you in. Check your name and password, then try again.");
+        const message = error.message.toLowerCase();
+        setErrorMessage(
+          message.includes("invalid login credentials")
+            ? "The name or password is incorrect. Check both and try again."
+            : error.message,
+        );
       } else {
         const { data: roleProfile } = await supabase.from("profiles").select("role").eq("id", signInData.user.id).maybeSingle();
         const role = roleProfile?.role;
