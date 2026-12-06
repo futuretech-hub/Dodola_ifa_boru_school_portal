@@ -60,7 +60,7 @@ export function ProfileMenu({ name, onProfile, onSignOut }: ProfileMenuProps) {
           <div className="profile-menu-heading"><span className="profile-menu-avatar">{initial}</span><div><strong>{name}</strong><small>Signed in as {firstName}</small></div></div>
           <button className="profile-menu-item" type="button" role="menuitem" onClick={goToProfile}><span>◎</span>Profile</button>
           <button className="profile-menu-item" type="button" role="menuitem" onClick={showPasswordForm}><span>⌑</span>Change password</button>
-          <div className="profile-menu-theme" role="group" aria-label="Appearance"><span><b>Appearance</b><small>Choose your theme</small></span><ThemeToggle /></div>
+          <div className="profile-menu-theme" role="group" aria-label="Appearance"><span><b>Appearance</b><small>Switch light or dark mode</small></span><ThemeToggle /></div>
           <button className="profile-menu-item profile-menu-logout" type="button" role="menuitem" onClick={signOut}><span>↪</span>Log out</button>
           {message && <p className="profile-menu-message" role="status">{message}</p>}
         </> : <form className="profile-password-form" onSubmit={updatePassword}>

@@ -10,10 +10,6 @@
   --muted: #5a719b;
   --background: #eef6ff;
   --foreground: #123d89;
-  --surface: #ffffff;
-  --surface-muted: #edf6ff;
-  --border: #d6e6f7;
-  --focus-ring: rgba(22, 139, 250, .18);
 }
 
 * {
@@ -57,15 +53,6 @@ a {
   white-space: nowrap;
   border: 0;
 }
-
-.route-loading { display: grid; min-height: 100vh; place-items: center; padding: 24px; background: var(--background); color: var(--ink); }
-.route-loading-card, .route-error-card { display: grid; justify-items: center; gap: 14px; width: min(460px, 100%); padding: 34px 28px; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); box-shadow: 0 18px 48px rgba(5, 48, 117, .1); text-align: center; }
-.route-loading-card { color: var(--muted); font-size: .9rem; font-weight: 700; }
-.route-loading-mark { display: grid; width: 52px; height: 52px; place-items: center; border-radius: 16px; background: linear-gradient(135deg, var(--blue-700), var(--blue-950)); color: #fff; font-size: .8rem; font-weight: 900; letter-spacing: .08em; }
-.route-error-card h1 { margin: 0; color: var(--ink); font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.6rem, 4vw, 2.2rem); }
-.route-error-card p:not(.dashboard-eyebrow) { margin: 0; color: var(--muted); line-height: 1.6; }
-.route-error-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 5px; }
-.route-error-actions .dashboard-button, .route-error-actions .dashboard-outline-button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 0 15px; border-radius: 11px; }
 
 .portal-landing {
   min-height: 100vh;
@@ -460,7 +447,7 @@ a {
 
 .forgot-button:hover,
 .forgot-button:focus-visible {
-  color: var(--blue-500);
+  color: var(--blue-500);  color: var(--blue-500);
   outline: none;
   text-decoration: underline;
 }
@@ -1110,8 +1097,7 @@ a {
   display: flex;
   width: 100%;
   min-height: 46px;
-  align-items: center;
-  gap: 12px;
+  align-items: center;  gap: 12px;
   padding: 0 12px;
   border: 0;
   border-radius: 12px;
@@ -1732,8 +1718,6 @@ a {
 .portal-list-row strong { color: var(--blue-950); }
 .portal-list-row span { color: var(--muted); font-size: .82rem; }
 .portal-form { display: grid; gap: 14px; margin-top: 18px; }
-.form-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 4px; border-bottom: 1px solid rgba(22, 107, 210, .12); }
-.form-section-heading h2 { margin: 0; color: var(--ink); font-size: 1.15rem; }
 .portal-form label { display: grid; gap: 7px; color: var(--blue-950); font-size: .8rem; font-weight: 800; }
 .portal-form input, .portal-form select, .portal-form textarea { width: 100%; min-height: 45px; padding: 11px 13px; border: 1px solid #c4dcf5; border-radius: 11px; background: #fff; color: var(--blue-950); font: inherit; }
 .portal-form textarea { min-height: 96px; resize: vertical; }
@@ -1756,7 +1740,6 @@ a {
   .portal-list-row { align-items: flex-start; flex-wrap: wrap; }
   .portal-list-row > button, .portal-list-row > select { margin-left: auto; }
   .assignment-card .panel-heading-row { flex-wrap: wrap; }
-  .form-section-heading { flex-direction: column; }
 }
 
 .profile-summary-card { display: grid; gap: 9px; align-items: start; }
@@ -1829,9 +1812,6 @@ html[data-theme="dark"] {
   --background: #0b1424;
   --foreground: #e5efff;
   --surface: #111f34;
-  --surface-muted: #1a3558;
-  --border: #263b58;
-  --focus-ring: rgba(75, 155, 255, .28);
 }
 html[data-theme="dark"], html[data-theme="dark"] body { background: var(--background); color: var(--foreground); }
 html[data-theme="dark"] .student-main-area, html[data-theme="dark"] .teacher-main-area { background: #0b1424; }
@@ -1858,24 +1838,6 @@ html[data-theme="dark"] .auth-heading h2, html[data-theme="dark"] .auth-heading 
 html[data-theme="dark"] .auth-form input { background: #0b1424; border-color: #385579; color: #edf5ff; }
 html[data-theme="dark"] .auth-form input::placeholder { color: #7f96b7; }
 html[data-theme="dark"] .portal-landing { background: radial-gradient(circle at 12% 18%, rgba(73, 141, 224, .2), transparent 28rem), linear-gradient(145deg, #0b1424 0%, #101f35 100%); }
-html[data-theme="dark"] .portal-list-row,
-html[data-theme="dark"] .announcement-item,
-html[data-theme="dark"] .teacher-assignment-item { background: #162943; }
-html[data-theme="dark"] .stat-icon-light,
-html[data-theme="dark"] .panel-count,
-html[data-theme="dark"] .feature-empty-icon { background: #23446f; color: #bcd9ff; }
-html[data-theme="dark"] .profile-form input,
-html[data-theme="dark"] .profile-password-form input { background: #0b1424; border-color: #385579; color: #edf5ff; }
-html[data-theme="dark"] .profile-progress { background: #1d3962; }
-html[data-theme="dark"] .profile-form label,
-html[data-theme="dark"] .profile-summary-card h2 { color: #edf5ff; }
-html[data-theme="dark"] .select-menu { border-color: #385579; background: #111f34; }
-html[data-theme="dark"] .select-option { color: #c9dcf7; }
-html[data-theme="dark"] .select-option:hover,
-html[data-theme="dark"] .select-option:focus-visible,
-html[data-theme="dark"] .select-option.is-selected { background: #23446f; color: #edf5ff; }
-html[data-theme="dark"] .portal-form input::placeholder,
-html[data-theme="dark"] .portal-form textarea::placeholder { color: #7f96b7; }
 
 @media (max-width: 760px) {
   .topbar-tools { margin-left: auto; margin-right: 8px; }
@@ -1902,10 +1864,6 @@ html[data-theme="dark"] .portal-form textarea::placeholder { color: #7f96b7; }
 .profile-menu-item { display: flex; width: 100%; align-items: center; gap: 10px; min-height: 42px; padding: 9px 8px; border: 0; border-radius: 9px; background: transparent; color: var(--ink); text-align: left; font-weight: 700; }
 .profile-menu-item:hover, .profile-menu-item:focus-visible { background: var(--blue-100); outline: none; }
 .profile-menu-item span { width: 20px; color: var(--blue-700); text-align: center; }
-.profile-menu-theme { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; margin: 4px 0; padding: 8px; border-top: 1px solid rgba(22, 107, 210, .12); border-bottom: 1px solid rgba(22, 107, 210, .12); }
-.profile-menu-theme > span { display: grid; gap: 2px; color: var(--ink); font-size: .76rem; }
-.profile-menu-theme small { color: var(--muted); font-size: .68rem; font-weight: 500; }
-.profile-menu-theme .theme-toggle { min-height: 34px; padding: 7px 9px; font-size: .7rem; }
 .profile-menu-message { margin: 8px 8px 2px; color: var(--blue-700); font-size: .75rem; font-weight: 700; }
 .profile-password-form { display: grid; gap: 10px; }
 .profile-password-form .profile-menu-heading { margin-bottom: 2px; }
@@ -1939,63 +1897,184 @@ html[data-theme="dark"] .profile-menu-logout span { color: #ff9f9f !important; }
   .portal-dashboard-shell .student-portal-layout { min-height: 100vh; }
 }
 
-/* Browser-provided PWA installation suggestion */
-.pwa-install-suggestion {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  z-index: 1200;
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  max-width: min(390px, calc(100vw - 36px));
-  padding: 13px 15px 13px 13px;
-  border: 1px solid rgba(22, 107, 210, .18);
-  border-radius: 15px;
-  background: var(--surface, #fff);
-  color: var(--ink, #12233f);
-  box-shadow: 0 14px 36px rgba(3, 45, 120, .2);
+html[data-theme="dark"] .profile-shell { background: radial-gradient(circle at 12% 8%, rgba(73, 141, 224, .18), transparent 28rem), linear-gradient(145deg, #0b1424 0%, #101f35 100%); }
+html[data-theme="dark"] .profile-card { border-color: #263b58; background: #111f34; box-shadow: 0 18px 48px rgba(0, 0, 0, .2); }
+html[data-theme="dark"] .profile-card h1 { color: #edf5ff; }
+html[data-theme="dark"] .profile-intro { color: #aabbd3; }
+html[data-theme="dark"] .profile-status { background: #1a3558; color: #d9e8ff; }
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --blue-950: #e5efff; --blue-900: #a8caff; --blue-700: #69adff; --blue-500: #4b9bff; --blue-100: #1d3962;
+  --ink: #edf5ff; --muted: #aabbd3; --background: #0b1424; --foreground: #e5efff; --surface: #111f34; --surface-muted: #1a3558; --border: #263b58; --focus-ring: rgba(75, 155, 255, .28);
 }
-.pwa-install-suggestion-icon {
-  display: grid;
-  flex: 0 0 36px;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: #0756c5;
-  color: #fff;
-  font-size: 1.2rem;
-  font-weight: 800;
+html[data-theme="dark"], html[data-theme="dark"] body { background: var(--background); color: var(--foreground); }
+html[data-theme="dark"] .student-main-area, html[data-theme="dark"] .teacher-main-area { background: #0b1424; }
+html[data-theme="dark"] .student-topbar { background: #111f34; border-bottom-color: #263b58; }
+html[data-theme="dark"] .student-sidebar { background: #101e32; border-right-color: #263b58; }
+html[data-theme="dark"] .sidebar-nav-item, html[data-theme="dark"] .sidebar-label, html[data-theme="dark"] .sidebar-brand span { color: #aabbd3; }
+html[data-theme="dark"] .sidebar-nav-item:hover, html[data-theme="dark"] .sidebar-nav-item:focus-visible { background: #1b3150; color: #edf5ff; }
+html[data-theme="dark"] .sidebar-nav-item.is-active { background: #19487e; color: #fff; }
+html[data-theme="dark"] .dashboard-panel, html[data-theme="dark"] .dashboard-stat-card, html[data-theme="dark"] .teacher-panel, html[data-theme="dark"] .dashboard-welcome, html[data-theme="dark"] .feature-empty-state { background: #111f34; border-color: #263b58; box-shadow: 0 14px 32px rgba(0, 0, 0, .16); }
+html[data-theme="dark"] .dashboard-panel h2, html[data-theme="dark"] .dashboard-panel h3, html[data-theme="dark"] .dashboard-stat-card strong, html[data-theme="dark"] .teacher-panel h2, html[data-theme="dark"] .topbar-heading h1, html[data-theme="dark"] .topbar-account-copy strong, html[data-theme="dark"] .material-item strong { color: #edf5ff; }
+html[data-theme="dark"] .dashboard-panel p, html[data-theme="dark"] .dashboard-stat-card span, html[data-theme="dark"] .teacher-panel span { color: #aabbd3; }
+html[data-theme="dark"] .portal-form label, html[data-theme="dark"] .gradebook-toolbar label { color: #d9e8ff; }
+html[data-theme="dark"] .portal-form input, html[data-theme="dark"] .portal-form select, html[data-theme="dark"] .portal-form textarea, html[data-theme="dark"] .gradebook-toolbar input, html[data-theme="dark"] .gradebook-toolbar select, html[data-theme="dark"] .gradebook-table input { background: #0b1424; border-color: #385579; color: #edf5ff; }
+html[data-theme="dark"] .gradebook-table th { background: #1a3558; color: #bcd9ff; }
+html[data-theme="dark"] .gradebook-table td { border-top-color: #263b58; color: #aabbd3; }
+html[data-theme="dark"] .gradebook-table td strong { color: #edf5ff; }
+html[data-theme="dark"] .portal-list-row, html[data-theme="dark"] .announcement-item { border-color: #263b58; }
+html[data-theme="dark"] .theme-toggle { background: #1b3150; border-color: #385579; color: #edf5ff; }
+html[data-theme="dark"] .material-item { background: #162943; border-color: #2c4769; }
+html[data-theme="dark"] .material-icon { background: #23446f; color: #a8caff; }
+html[data-theme="dark"] .auth-stage, html[data-theme="dark"] .auth-panel { background: #111f34; border-color: #263b58; }
+html[data-theme="dark"] .auth-heading h2, html[data-theme="dark"] .auth-heading p:not(.panel-kicker) { color: #edf5ff; }
+html[data-theme="dark"] .auth-form input { background: #0b1424; border-color: #385579; color: #edf5ff; }
+html[data-theme="dark"] .auth-form input::placeholder { color: #7f96b7; }
+html[data-theme="dark"] .portal-landing { background: radial-gradient(circle at 12% 18%, rgba(73, 141, 224, .2), transparent 28rem), linear-gradient(145deg, #0b1424 0%, #101f35 100%); }
+html[data-theme="dark"] .portal-list-row, html[data-theme="dark"] .announcement-item, html[data-theme="dark"] .teacher-assignment-item { background: #162943; }
+html[data-theme="dark"] .stat-icon-light, html[data-theme="dark"] .panel-count, html[data-theme="dark"] .feature-empty-icon { background: #23446f; color: #bcd9ff; }
+html[data-theme="dark"] .profile-form input, html[data-theme="dark"] .profile-password-form input { background: #0b1424; border-color: #385579; color: #edf5ff; }
+html[data-theme="dark"] .profile-progress { background: #1d3962; }
+html[data-theme="dark"] .profile-form label, html[data-theme="dark"] .profile-summary-card h2 { color: #edf5ff; }
+html[data-theme="dark"] .select-menu { border-color: #385579; background: #111f34; }
+html[data-theme="dark"] .select-option { color: #c9dcf7; }
+html[data-theme="dark"] .select-option:hover, html[data-theme="dark"] .select-option:focus-visible, html[data-theme="dark"] .select-option.is-selected { background: #23446f; color: #edf5ff; }
+html[data-theme="dark"] .portal-form input::placeholder, html[data-theme="dark"] .portal-form textarea::placeholder { color: #7f96b7; }
+.profile-menu { position: relative; z-index: 30; }
+.profile-menu-popover { position: absolute; top: calc(100% + 8px); right: 0; width: min(310px, calc(100vw - 28px)); padding: 10px; border: 1px solid rgba(22, 107, 210, .18); border-radius: 16px; background: var(--surface, #fff); box-shadow: 0 18px 48px rgba(5, 48, 117, .2); }
+.profile-menu-theme { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; margin: 4px 0; padding: 8px; border-top: 1px solid rgba(22, 107, 210, .12); border-bottom: 1px solid rgba(22, 107, 210, .12); }
+.profile-menu-theme > span { display: grid; gap: 2px; color: var(--ink); font-size: .76rem; }
+.profile-menu-theme small { color: var(--muted); font-size: .68rem; font-weight: 500; }
+.profile-menu-theme .theme-toggle { min-height: 34px; padding: 7px 9px; font-size: .7rem; }
+html[data-theme="dark"] .profile-menu-popover { border-color: #385579; box-shadow: 0 18px 48px rgba(0, 0, 0, .38); }
+
+
+/* Attendance and academic leadership workspace */
+.attendance-toolbar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.attendance-bulk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 16px 0; }
+.attendance-bulk-actions > span { color: var(--muted); font-size: .8rem; font-weight: 800; margin-right: 4px; }
+.attendance-bulk-actions .dashboard-outline-button { min-height: 36px; padding: 0 11px; font-size: .75rem; }
+.attendance-summary { display: flex; flex-wrap: wrap; gap: 9px; margin: 10px 0 14px; }
+.attendance-summary > span { padding: 7px 10px; border-radius: 999px; background: var(--blue-100); color: var(--ink); font-size: .75rem; }
+.attendance-summary-present { color: #146c43 !important; background: #dff7e8 !important; }
+.attendance-summary-absent { color: #9b2c2c !important; background: #ffe4e4 !important; }
+.attendance-summary-late { color: #8a5a00 !important; background: #fff2c7 !important; }
+.attendance-summary-excused { color: #315b8f !important; background: #e4efff !important; }
+.attendance-row { grid-template-columns: minmax(180px, 1fr) 140px minmax(150px, .8fr); display: grid; align-items: center; gap: 12px; }
+.attendance-student { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.attendance-number { display: grid; width: 27px; height: 27px; flex: 0 0 auto; place-items: center; border-radius: 50%; background: var(--blue-100); color: var(--blue-700); font-size: .72rem; font-weight: 900; }
+.attendance-row select, .attendance-row input { min-height: 38px; min-width: 0; padding: 7px 9px; border: 1px solid rgba(22, 107, 210, .2); border-radius: 9px; background: var(--background); color: var(--ink); }
+.admin-brand-mark { display: grid; width: 52px; height: 52px; place-items: center; border-radius: 15px; background: linear-gradient(145deg, var(--blue-700), var(--blue-950)); color: #fff; font-weight: 900; }
+.admin-feedback { margin: 16px 28px 0; }
+.admin-section-intro { margin-bottom: 18px; }
+.admin-section-intro h2 { margin: 0 0 8px; color: var(--blue-950); }
+.admin-section-intro p:last-child { margin: 0; color: var(--muted); line-height: 1.6; }
+.admin-stat-button { width: 100%; border: 0; color: inherit; text-align: left; cursor: pointer; }
+.admin-stat-button:hover, .admin-stat-button:focus-visible { border-color: var(--blue-500); outline: 3px solid rgba(22, 139, 250, .14); transform: translateY(-2px); }
+html[data-theme="dark"] .dashboard-eyebrow { color: #69adff; }
+html[data-theme="dark"] .dashboard-back-link, html[data-theme="dark"] .dashboard-link-button { color: #69adff; }
+html[data-theme="dark"] .dashboard-back-link:hover, html[data-theme="dark"] .dashboard-link-button:hover { color: #e5efff; }
+html[data-theme="dark"] .dashboard-button { background: #168bfa; color: #061d45; border-color: #73bdff; }
+html[data-theme="dark"] .dashboard-outline-button { background: #142844; border-color: #4b9bff; color: #d9e8ff; }
+html[data-theme="dark"] .dashboard-outline-button:hover, html[data-theme="dark"] .dashboard-outline-button:focus-visible { background: #23446f; color: #fff; }
+html[data-theme="dark"] .form-feedback, html[data-theme="dark"] .admin-section-intro p:last-child, html[data-theme="dark"] .empty-dashboard-state { color: #b8c9df; }
+html[data-theme="dark"] .attention-card, html[data-theme="dark"] .teacher-attention-grid article { background: #162943; border-color: #2c4769; color: #d9e8ff; }
+html[data-theme="dark"] .attention-card span, html[data-theme="dark"] .teacher-attention-grid span { color: #b8c9df; }
+html[data-theme="dark"] .attendance-summary-present { color: #9af0bb !important; background: #143d2b !important; }
+html[data-theme="dark"] .attendance-summary-absent { color: #ffb1b1 !important; background: #4a2027 !important; }
+html[data-theme="dark"] .attendance-summary-late { color: #ffd978 !important; background: #4a3815 !important; }
+html[data-theme="dark"] .attendance-summary-excused { color: #bcd9ff !important; background: #1d3962 !important; }
+html[data-theme="dark"] .attendance-row select, html[data-theme="dark"] .attendance-row input { background: #0b1424; border-color: #385579; color: #edf5ff; }
+html[data-theme="dark"] .attendance-row input::placeholder { color: #7f96b7; }
+html[data-theme="dark"] .admin-section-intro h2 { color: #edf5ff; }
+html[data-theme="dark"] .admin-stat-button { color: #edf5ff; }
+@media (max-width: 760px) { .attendance-toolbar { grid-template-columns: 1fr; } .attendance-row { grid-template-columns: 1fr; gap: 8px; } .attendance-student { padding-bottom: 2px; } .admin-feedback { margin-inline: 18px; } }
+
+html[data-theme="dark"] .portal-list-row strong,
+html[data-theme="dark"] .assignment-card h2,
+html[data-theme="dark"] .gradebook-heading h2,
+html[data-theme="dark"] .dashboard-message-card h1,
+html[data-theme="dark"] .quick-actions h2 { color: #edf5ff; }
+html[data-theme="dark"] .portal-list-row span,
+html[data-theme="dark"] .assignment-card > p,
+html[data-theme="dark"] .gradebook-heading > span,
+html[data-theme="dark"] .dashboard-message-card p,
+html[data-theme="dark"] .quick-actions p:not(.dashboard-eyebrow) { color: #b8c9df; }
+html[data-theme="dark"] .student-action-card { background: #162943; border-color: #2c4769; color: #edf5ff; }
+html[data-theme="dark"] .student-action-card span { color: #b8c9df; }
+html[data-theme="dark"] .student-action-card:hover, html[data-theme="dark"] .student-action-card:focus-visible { background: #23446f; border-color: #4b9bff; }
+html[data-theme="dark"] .teacher-assignment-item strong { color: #edf5ff; }
+html[data-theme="dark"] .teacher-assignment-item span:not(.homeroom-pill) { color: #b8c9df; }
+
+
+.pwa-network-status { position: fixed; top: 12px; left: 50%; z-index: 60; display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 7px 13px; border: 1px solid; border-radius: 999px; transform: translateX(-50%); font-size: .75rem; font-weight: 800; box-shadow: 0 8px 20px rgba(5, 48, 117, .16); }
+.pwa-network-status.is-offline { border-color: #e3a4a4; background: #fff0f0; color: #8e2929; }
+.pwa-network-status.is-syncing { border-color: #a9c9ef; background: #edf6ff; color: #0b63d8; }
+html[data-theme="dark"] .pwa-network-status.is-offline { border-color: #80404b; background: #3b1d27; color: #ffb8b8; }
+html[data-theme="dark"] .pwa-network-status.is-syncing { border-color: #385579; background: #142844; color: #bcd9ff; }
+@media (max-width: 560px) { .pwa-network-status { top: 8px; width: max-content; max-width: calc(100vw - 20px); font-size: .68rem; } }
+
+
+/* Final dark-mode coverage for controls and shared surfaces. Keep these rules last so
+   route-specific components cannot fall back to the browser's light defaults. */
+html[data-theme="dark"] .field-shell {
+  border-color: #385579;
+  background: linear-gradient(180deg, #142844, #0f2037);
 }
-.pwa-install-suggestion-copy { display: grid; gap: 2px; min-width: 0; }
-.pwa-install-suggestion-copy strong { font-size: .78rem; }
-.pwa-install-suggestion-copy span { color: var(--muted, #61708a); font-size: .7rem; line-height: 1.3; }
-.pwa-install-button {
-  flex: 0 0 auto;
-  min-height: 35px;
-  padding: 8px 11px;
-  border: 0;
-  border-radius: 9px;
-  background: #0756c5;
-  color: #fff;
-  font: inherit;
-  font-size: .72rem;
-  font-weight: 800;
-  cursor: pointer;
-  transition: transform .18s ease, background .18s ease;
+html[data-theme="dark"] .field-shell input,
+html[data-theme="dark"] .field-shell input::placeholder { color: #edf5ff; }
+html[data-theme="dark"] .field-shell input::placeholder { color: #91a7c6; }
+html[data-theme="dark"] .select-trigger {
+  border-color: #385579;
+  background: linear-gradient(135deg, #142844 0%, #1a3558 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 4px 10px rgba(0, 0, 0, .18);
+  color: #b8c9df;
 }
-.pwa-install-button:hover, .pwa-install-button:focus-visible {
-  background: #168bfa;
-  transform: translateY(-2px);
+html[data-theme="dark"] .select-trigger:hover,
+html[data-theme="dark"] .select-trigger.is-open,
+html[data-theme="dark"] .select-trigger:focus-visible {
+  border-color: #69adff;
+  background: linear-gradient(135deg, #1a3558 0%, #23446f 100%);
+  box-shadow: 0 0 0 4px rgba(75, 155, 255, .2), 0 6px 14px rgba(0, 0, 0, .22);
 }
-.pwa-install-dismiss { align-self: flex-start; order: 4; padding: 0; border: 0; background: transparent; color: var(--muted, #61708a); font-size: 1.1rem; line-height: 1; cursor: pointer; }
-html[data-theme="dark"] .pwa-install-suggestion { border-color: #385579; background: #142844; }
-html[data-theme="dark"] .pwa-install-suggestion-icon { background: #168bfa; color: #061d45; }
-html[data-theme="dark"] .pwa-install-button { background: #168bfa; color: #061d45; }
-html[data-theme="dark"] .pwa-install-button:hover, html[data-theme="dark"] .pwa-install-button:focus-visible { background: #73bdff; }
-@media (max-width: 520px) {
-  .pwa-install-suggestion { right: 12px; bottom: 12px; gap: 8px; padding: 11px; }
-  .pwa-install-suggestion-copy span { display: none; }
-  .pwa-install-button { padding: 8px 10px; }
-}
+html[data-theme="dark"] .select-trigger.has-value { color: #edf5ff; }
+html[data-theme="dark"] .select-menu { border-color: #385579; background: #111f34; }
+html[data-theme="dark"] .select-option { color: #c9dcf7; }
+html[data-theme="dark"] .select-option:hover,
+html[data-theme="dark"] .select-option:focus-visible,
+html[data-theme="dark"] .select-option.is-selected { background: #23446f; color: #edf5ff; }
+html[data-theme="dark"] .chevron-icon { background: #23446f; color: #a8caff; }
+html[data-theme="dark"] .visibility-button:hover,
+html[data-theme="dark"] .visibility-button:focus-visible { background: #23446f; }
+html[data-theme="dark"] .forgot-button { color: #a8caff; }
+html[data-theme="dark"] .auth-divider { color: #a8caff; }
+html[data-theme="dark"] .auth-divider span { background: #385579; }
+html[data-theme="dark"] .secondary-button { border-color: #69adff; color: #bcd9ff; }
+html[data-theme="dark"] .secondary-button:hover,
+html[data-theme="dark"] .secondary-button:focus-visible { background: #1b3150; }
+html[data-theme="dark"] .form-status { background: #1a3558; color: #d9e8ff; }
+html[data-theme="dark"] dialog.portal-dialog { background: transparent; color: #edf5ff; }
+html[data-theme="dark"] dialog.portal-dialog::backdrop { background: rgba(2, 10, 24, .78); }
+.portal-dialog-card { width: min(560px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--border, #c4dcf5); border-radius: 18px; background: var(--surface, #fff); color: var(--ink); box-shadow: 0 24px 70px rgba(5, 48, 117, .24); }
+.portal-dialog-heading { display: flex; justify-content: space-between; gap: 18px; }
+.portal-dialog-heading h2 { margin: 4px 0 8px; color: var(--ink); }
+.portal-dialog-heading p:last-child { margin: 0; color: var(--muted); line-height: 1.5; }
+.dialog-close-button { width: 34px; height: 34px; flex: 0 0 auto; border: 0; border-radius: 9px; background: var(--blue-100); color: var(--blue-700); font-size: 1.3rem; }
+.dialog-close-button:hover, .dialog-close-button:focus-visible { background: var(--blue-500); color: #fff; outline: none; }
+.portal-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+html[data-theme="dark"] .portal-dialog-card { border-color: #385579; background: #111f34; color: #edf5ff; box-shadow: 0 24px 70px rgba(0, 0, 0, .5); }
+html[data-theme="dark"] .portal-dialog-heading h2 { color: #edf5ff; }
+html[data-theme="dark"] .portal-dialog-heading p:last-child { color: #b8c9df; }
+html[data-theme="dark"] .dialog-close-button { background: #23446f; color: #bcd9ff; }
+html[data-theme="dark"] .status-present { background: #143d2b; color: #9af0bb; }
+html[data-theme="dark"] .status-absent { background: #4a2027; color: #ffb1b1; }
+html[data-theme="dark"] .status-late { background: #4a3815; color: #ffd978; }
+html[data-theme="dark"] .status-excused,
+html[data-theme="dark"] .status-pending { background: #1d3962; color: #bcd9ff; }
+html[data-theme="dark"] .danger-button { border-color: #a45c68; color: #ffb1b1; }
+html[data-theme="dark"] .danger-button:hover,
+html[data-theme="dark"] .danger-button:focus-visible { border-color: #ff8f9d; background: #4a2027; color: #ffd7d7; }
+html[data-theme="dark"] .profile-menu-theme { border-color: #385579; }
+html[data-theme="dark"] .profile-menu-message { color: #a8caff; }
+html[data-theme="dark"] .dashboard-loading { color: #b8c9df; }

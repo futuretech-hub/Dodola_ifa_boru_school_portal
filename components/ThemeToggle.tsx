@@ -15,13 +15,12 @@ export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
 
   useEffect(() => {
-    const applyTheme = (next: Theme) => {
-      setTheme(next);
-      document.documentElement.dataset.theme = next;
-    };
-    applyTheme(theme);
+    document.documentElement.dataset.theme = theme;
     const syncTheme = (event: StorageEvent) => {
-      if (event.key === "dodola-theme" && (event.newValue === "light" || event.newValue === "dark")) applyTheme(event.newValue);
+      if (event.key === "dodola-theme" && (event.newValue === "light" || event.newValue === "dark")) {
+        setTheme(event.newValue);
+        document.documentElement.dataset.theme = event.newValue;
+      }
     };
     window.addEventListener("storage", syncTheme);
     return () => window.removeEventListener("storage", syncTheme);

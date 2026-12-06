@@ -5,7 +5,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DecorativeWaves } from "@/components/DecorativeWaves";
 import { studentAuthEmail, supabase } from "@/lib/supabase";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { describeQueryError } from "@/lib/query-errors";
 
 type Mode = "login" | "register";
 
@@ -201,6 +201,10 @@ export default function Home() {
     const fullName = String(formData.get("full-name") ?? "").trim();
     const password = String(formData.get("password") ?? "");
 
+    if (!fullName || fullName.length < 3) { setErrorMessage("Enter your full name (at least 3 characters)."); setIsSubmitting(false); return; }
+
+    if (password.length < 8) { setErrorMessage("Use a password with at least 8 characters."); setIsSubmitting(false); return; }
+
     if (isLogin) {
       const { data: signInData, error } = await supabase.auth.signInWithPassword({
         email: studentAuthEmail(fullName),
@@ -211,7 +215,8 @@ export default function Home() {
         setErrorMessage("We could not log you in. Check your name and password, then try again.");
       } else {
         const { data: roleProfile } = await supabase.from("profiles").select("role").eq("id", signInData.user.id).maybeSingle();
-        router.push(roleProfile?.role === "teacher" ? "/teacher/dashboard" : "/student/dashboard");
+        const role = roleProfile?.role;
+        router.push(role === "teacher" ? "/teacher/dashboard" : ["academic_leader", "school_director", "super_admin"].includes(role ?? "") ? "/admin" : "/student/dashboard");
       }
 
       setIsSubmitting(false);
@@ -224,6 +229,8 @@ export default function Home() {
     const grade = Number(gradeLabel.replace("Grade ", ""));
     const section = sectionLabel.replace("Section ", "");
     const confirmPassword = String(formData.get("confirm-password") ?? "");
+
+    if (!gender || !grade || !section) { setErrorMessage("Choose a gender, grade, and section to continue."); setIsSubmitting(false); return; }
 
     if (password !== confirmPassword) {
       setErrorMessage("Passwords do not match.");
@@ -254,16 +261,16 @@ export default function Home() {
       gender,
     });
 
-    const { error: applicationError } = await supabase.from("student_applications").insert({
+    const { error: applicationError } = await supabase.from("student_applications").upsert({
       user_id: data.user.id,
       full_name: fullName,
       gender,
       grade,
       section,
-    });
+    }, { onConflict: "user_id" });
 
     if (profileError || applicationError) {
-      setErrorMessage(profileError?.message ?? applicationError?.message ?? "Your account was created, but the application could not be saved.");
+      setErrorMessage(describeQueryError(profileError ?? applicationError, "Your account was created, but the application could not be saved."));
       setIsSubmitting(false);
       return;
     }
@@ -276,7 +283,7 @@ export default function Home() {
   const isLogin = mode === "login";
 
   return (
-    <main className="portal-landing"><div className="landing-theme-toggle"><ThemeToggle /></div>
+    <main className="portal-landing">
       <section className="auth-stage" aria-label="Dodola Ifa Boru School Portal">
         <div className="hero-visual">
           <div className="hero-photo" role="img" aria-label="Dodola Ifa Boru school campus" />
