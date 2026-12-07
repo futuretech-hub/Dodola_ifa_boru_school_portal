@@ -2007,15 +2007,6 @@ html[data-theme="dark"] .student-action-card:hover, html[data-theme="dark"] .stu
 html[data-theme="dark"] .teacher-assignment-item strong { color: #edf5ff; }
 html[data-theme="dark"] .teacher-assignment-item span:not(.homeroom-pill) { color: #b8c9df; }
 
-
-.pwa-network-status { position: fixed; top: 12px; left: 50%; z-index: 60; display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 7px 13px; border: 1px solid; border-radius: 999px; transform: translateX(-50%); font-size: .75rem; font-weight: 800; box-shadow: 0 8px 20px rgba(5, 48, 117, .16); }
-.pwa-network-status.is-offline { border-color: #e3a4a4; background: #fff0f0; color: #8e2929; }
-.pwa-network-status.is-syncing { border-color: #a9c9ef; background: #edf6ff; color: #0b63d8; }
-html[data-theme="dark"] .pwa-network-status.is-offline { border-color: #80404b; background: #3b1d27; color: #ffb8b8; }
-html[data-theme="dark"] .pwa-network-status.is-syncing { border-color: #385579; background: #142844; color: #bcd9ff; }
-@media (max-width: 560px) { .pwa-network-status { top: 8px; width: max-content; max-width: calc(100vw - 20px); font-size: .68rem; } }
-
-
 /* Final dark-mode coverage for controls and shared surfaces. Keep these rules last so
    route-specific components cannot fall back to the browser's light defaults. */
 html[data-theme="dark"] .field-shell {

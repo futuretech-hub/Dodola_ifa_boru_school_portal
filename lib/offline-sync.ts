@@ -52,10 +52,6 @@ export async function queueOfflineAttendance(payload: OfflineAttendanceMutation[
   window.dispatchEvent(new CustomEvent("dodola-offline-queue-changed"));
 }
 
-export async function getOfflineMutationCount() {
-  try { return (await readMutations()).length; } catch { return 0; }
-}
-
 export async function flushOfflineMutations(sync: (mutation: OfflineAttendanceMutation) => Promise<void>) {
   if (!isBrowser() || !navigator.onLine) return 0;
   const mutations = await readMutations();

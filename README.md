@@ -1,54 +1,78 @@
 # Dodola Ifa Boru School Portal
 
-The Next.js foundation for the Dodola Ifa Boru Special Boarding School portal. The public landing page and authenticated school workflows will be built on top of this base.
+A Next.js school portal for Dodola Ifa Boru Special Boarding School. The portal provides student, teacher, and academic-leadership workspaces backed by Supabase, with role-based access, dark mode, installable PWA support, and queued attendance synchronization when connectivity returns.
 
 ## Stack
 
-- Next.js App Router
-- React
-- TypeScript
-- Tailwind CSS
-- ESLint
-- npm
-- Vercel for deployment
+- Next.js App Router 16
+- React 19 and TypeScript
+- Supabase Auth, Postgres, Row Level Security, and Storage
+- ESLint and npm
+- Vercel production deployments from `main`
 
 ## Local development
 
-Use Node.js 22 (the repository includes `.nvmrc`), or any supported Node.js version 20.9 or newer.
+Use Node.js 22 (the repository includes `.nvmrc`) or any supported Node.js version 20.9 or newer.
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000). Configure the ignored `.env.local` file with the public Supabase values:
 
-Before adding Supabase-backed features, copy `.env.example` to `.env.local` and fill in the values from Supabase. Never commit `.env.local`, service-role keys, or other private credentials.
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_PUBLIC_PUBLISHABLE_KEY
+```
 
-Useful checks:
+Never commit `.env.local`, service-role keys, or other private credentials.
+
+## Checks
+
+Run the same checks used before deployment:
 
 ```bash
-npm run lint
 npm run typecheck
+npm run lint
 npm run build
 ```
 
-## Vercel setup
+## Project structure
 
-Vercel has native Next.js support, so this project intentionally does not use a custom server or static export.
+```text
+app/                 Routes, layouts, dashboards, and global styles
+components/          Shared UI, profile menu, dialogs, theme, and PWA controls
+lib/                 Supabase clients, role guards, query errors, and sync queue
+public/               Manifest assets, service worker, images, and fallback page
+supabase/             Ordered SQL schema and feature migrations
+docs/                 Feature and deployment documentation
+proxy.ts              Supabase session refresh and protected-route middleware
+```
 
-1. Open the Vercel dashboard and choose **Add New → Project**.
-2. Import `futuretech-hub/Dodola_ifa_boru_school_portal` from GitHub.
-3. Keep the detected framework as **Next.js**.
-4. Leave the Root Directory as `./` and keep the default build command, which runs `npm run build`.
-5. Set `main` as the Production Branch.
-6. Add environment variables in **Project Settings → Environment Variables**. Select the environments where each variable should apply.
-7. Deploy. Pushes to `main` become Production Deployments; other branches and pull requests receive Preview Deployments.
+## Supabase setup
 
-Environment variable changes apply only to new deployments. Redeploy after changing a value.
+Run the SQL files in this order in the Supabase SQL editor:
 
-See [`docs/VERCEL_SETUP.md`](docs/VERCEL_SETUP.md) for the complete checklist and Supabase variable guidance.
+1. `supabase/schema.sql`
+2. `supabase/teacher_setup.sql`
+3. `supabase/portal_features.sql`
+4. `supabase/academic_leadership.sql`
 
-## Repository
+Then configure the two public environment variables in Vercel for Production, Preview, and Development. See [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md) and [`docs/VERCEL_SETUP.md`](docs/VERCEL_SETUP.md).
 
-[futuretech-hub/Dodola_ifa_boru_school_portal](https://github.com/futuretech-hub/Dodola_ifa_boru_school_portal)
+## PWA and synchronization
+
+The portal is installable from HTTPS-supported browsers and opens in a standalone app window. Its service worker checks for updated deployments whenever the app opens, activates new versions immediately, and uses network-first navigation so a deployed release becomes available without rebuilding an APK.
+
+Teacher attendance can be queued in the browser's local IndexedDB when connectivity is unavailable. The active attendance screen synchronizes queued registers automatically when the connection returns. Private Supabase records are not cached in the service worker.
+
+For installation, use the browser's **Install app** or **Add to Home screen** action. On iOS, use Safari's **Add to Home Screen** option.
+
+## Deployment
+
+Pushes to `main` create Vercel Production Deployments. Keep the active Vercel project connected to:
+
+`futuretech-hub/Dodola_ifa_boru_school_portal`
+
+Use the Vercel project settings to configure the public Supabase variables and the production domain. A new deployment is required after changing `NEXT_PUBLIC_*` values.

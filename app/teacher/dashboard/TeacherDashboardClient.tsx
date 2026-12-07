@@ -141,7 +141,7 @@ function Attendance({ teaching, homeroomSections, students, sessions, onSaved }:
   const syncQueuedAttendance = async () => {
     if (!navigator.onLine) return;
     const count = await flushOfflineMutations(syncMutation);
-    if (count) { setMessage(`${count} offline attendance register${count === 1 ? "" : "s"} synced successfully.`); onSaved(); }
+    if (count) { setMessage(`${count} saved attendance register${count === 1 ? "" : "s"} synchronized successfully.`); onSaved(); }
   };
   // The active attendance screen owns synchronization for queued attendance records.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -153,7 +153,7 @@ function Attendance({ teaching, homeroomSections, students, sessions, onSaved }:
     if (!sectionId || !roster.length) { setMessage("Choose a class with active students first."); setSaving(false); return; }
     const payload = { teacherId: data.user.id, gradeSectionId: sectionId, attendanceDate: date, title: title.trim() || "Daily homeroom attendance", records: roster.map((student) => ({ studentId: student.id, status: status[student.id] || "present", note: notes[student.id]?.trim() || null })) };
     if (!navigator.onLine) {
-      try { await queueOfflineAttendance(payload); setMessage("You are offline. This attendance register is saved on this device and will sync automatically when the connection returns."); } catch { setMessage("Offline storage is unavailable. Keep this page open and reconnect before saving again."); }
+      try { await queueOfflineAttendance(payload); setMessage("This attendance register is saved on this device and will synchronize automatically when the connection returns."); } catch { setMessage("Local storage is unavailable. Keep this page open and reconnect before saving again."); }
       setSaving(false); return;
     }
     const session = await supabase.from("attendance_sessions").upsert({ teacher_id: data.user.id, grade_section_id: sectionId, attendance_date: date, title: payload.title }, { onConflict: "teacher_id,grade_section_id,attendance_date" }).select("id").single();
