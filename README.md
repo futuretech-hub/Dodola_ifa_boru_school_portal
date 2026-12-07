@@ -7,6 +7,7 @@ A Next.js school portal for Dodola Ifa Boru Special Boarding School. The portal 
 - Next.js App Router 16
 - React 19 and TypeScript
 - Supabase Auth, Postgres, Row Level Security, and Storage
+- Capacitor Android shell that loads the production portal URL
 - ESLint and npm
 - Vercel production deployments from `main`
 
@@ -68,6 +69,37 @@ The portal is installable from HTTPS-supported browsers and opens in a standalon
 Teacher attendance can be queued in the browser's local IndexedDB when connectivity is unavailable. The active attendance screen synchronizes queued registers automatically when the connection returns. Private Supabase records are not cached in the service worker.
 
 For installation, use the browser's **Install app** or **Add to Home screen** action. On iOS, use Safari's **Add to Home Screen** option.
+
+## Capacitor Android app
+
+The repository also contains a Capacitor Android shell in `android/`. It loads
+the live production portal configured in `capacitor.config.ts`:
+
+`https://dodolaifaboruspecialboardingschoolportal.vercel.app`
+
+This architecture means normal portal deployments become available in the
+Android app without rebuilding the APK. The APK itself only needs to be
+reissued when the native shell, application identity, or native capabilities
+change. The portal's service worker and offline attendance queue continue to
+handle web caching and synchronization inside the shell.
+
+To synchronize the native project:
+
+```bash
+npm run cap:sync
+```
+
+To build a debug APK on a machine with Android Studio/SDK and a compatible
+JDK installed:
+
+```bash
+npm run cap:build:debug
+```
+
+For public distribution, create a release signing key and keep it in a secure
+secret store. Do not commit keystores, passwords, or generated APKs to this
+repository. A production APK download link should be added only after a
+signed release artifact has been built and hosted.
 
 ## Deployment
 
