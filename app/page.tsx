@@ -225,9 +225,14 @@ export default function Home() {
             : error.message,
         );
       } else {
-        const { data: roleProfile } = await supabase.from("profiles").select("role").eq("id", signInData.user.id).maybeSingle();
+        const { data: roleProfile, error: profileError } = await supabase.from("profiles").select("role").eq("id", signInData.user.id).maybeSingle();
+        if (profileError) {
+          setErrorMessage("Your account was authenticated, but we could not load your portal role. Please try again.");
+          setIsSubmitting(false);
+          return;
+        }
         const role = roleProfile?.role;
-        router.push(role === "teacher" ? "/teacher/dashboard" : ["academic_leader", "school_director", "super_admin"].includes(role ?? "") ? "/admin" : "/student/dashboard");
+        router.replace(role === "teacher" ? "/teacher/dashboard" : ["academic_leader", "school_director", "super_admin"].includes(role ?? "") ? "/admin" : "/student/dashboard");
       }
 
       setIsSubmitting(false);
