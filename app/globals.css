@@ -2069,3 +2069,146 @@ html[data-theme="dark"] .danger-button:focus-visible { border-color: #ff8f9d; ba
 html[data-theme="dark"] .profile-menu-theme { border-color: #385579; }
 html[data-theme="dark"] .profile-menu-message { color: #a8caff; }
 html[data-theme="dark"] .dashboard-loading { color: #b8c9df; }
+
+
+/* Standalone PWA launch experience */
+.pwa-launch-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #061c4b;
+  color: #fff;
+  animation: pwa-launch-exit 420ms ease 1.05s forwards;
+}
+
+.pwa-launch-glow {
+  position: absolute;
+  width: 78vw;
+  height: 78vw;
+  max-width: 760px;
+  max-height: 760px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(44, 159, 255, .38), rgba(44, 159, 255, 0) 68%);
+  filter: blur(8px);
+  animation: pwa-launch-glow 1.4s ease-in-out infinite alternate;
+}
+
+.pwa-launch-card {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  width: min(420px, calc(100vw - 48px));
+  text-align: center;
+  animation: pwa-launch-rise 700ms cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.pwa-launch-mark {
+  display: grid;
+  width: 112px;
+  height: 112px;
+  place-items: center;
+  margin-bottom: 24px;
+  padding: 7px;
+  border: 3px solid #f7c84a;
+  border-radius: 34px;
+  background: linear-gradient(145deg, #fff, #d8ebff);
+  box-shadow: 0 0 0 8px rgba(255, 255, 255, .08), 0 20px 60px rgba(0, 0, 0, .32);
+  transform: rotate(-3deg);
+}
+
+.pwa-launch-mark img {
+  width: 100%;
+  height: 100%;
+  border-radius: 27px;
+  object-fit: cover;
+  transform: rotate(3deg);
+}
+
+.pwa-launch-kicker {
+  margin: 0 0 7px;
+  color: #a9d8ff;
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+
+.pwa-launch-card h1 {
+  margin: 0;
+  color: #fff;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(2.7rem, 9vw, 4.5rem);
+  line-height: .98;
+  letter-spacing: -.05em;
+}
+
+.pwa-launch-message {
+  margin: 18px 0 0;
+  color: #d3eaff;
+  font-size: .92rem;
+  letter-spacing: .02em;
+}
+
+.pwa-launch-progress {
+  width: 120px;
+  height: 4px;
+  margin-top: 22px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .2);
+}
+
+.pwa-launch-progress span {
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: #f7c84a;
+  animation: pwa-launch-progress 1.05s ease-in-out infinite;
+}
+
+.pwa-launch-waves,
+.pwa-launch-waves span {
+  position: absolute;
+  right: -8%;
+  bottom: -5%;
+  left: -8%;
+  height: 27vh;
+  min-height: 150px;
+  border-radius: 50% 50% 0 0 / 28% 28% 0 0;
+  transform: rotate(-3deg);
+}
+
+.pwa-launch-waves span:nth-child(1) { bottom: -13%; background: #0d75db; opacity: .9; }
+.pwa-launch-waves span:nth-child(2) { bottom: -21%; background: #168ff2; opacity: .9; }
+.pwa-launch-waves span:nth-child(3) { bottom: -29%; background: #61c4ff; opacity: .85; }
+
+@keyframes pwa-launch-rise {
+  from { opacity: 0; transform: translateY(18px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes pwa-launch-glow {
+  from { transform: scale(.9); opacity: .7; }
+  to { transform: scale(1.08); opacity: 1; }
+}
+
+@keyframes pwa-launch-progress {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(310%); }
+}
+
+@keyframes pwa-launch-exit {
+  to { visibility: hidden; opacity: 0; pointer-events: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pwa-launch-screen,
+  .pwa-launch-card,
+  .pwa-launch-glow,
+  .pwa-launch-progress span { animation-duration: 1ms; animation-iteration-count: 1; }
+}

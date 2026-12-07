@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useState } from "react";
 
 type InstallPromptEvent = Event & {
@@ -7,10 +8,29 @@ type InstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
+function isStandaloneApp() {
+  return window.matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)").matches
+    || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+}
+
 export function PwaTools() {
   const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [dismissed, setDismissed] = useState(false);
+  const [showLaunch, setShowLaunch] = useState(false);
+
+  useEffect(() => {
+    if (isStandaloneApp()) {
+      const showTimer = window.setTimeout(() => setShowLaunch(true), 0);
+      const hideTimer = window.setTimeout(() => setShowLaunch(false), 1450);
+      return () => {
+        window.clearTimeout(showTimer);
+        window.clearTimeout(hideTimer);
+      };
+    }
+
+    return undefined;
+  }, []);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -38,6 +58,19 @@ export function PwaTools() {
   };
 
   return <>
+    {showLaunch && (
+      <div className="pwa-launch-screen" role="status" aria-live="polite" aria-label="Opening Dodola Ifa Boru School Portal">
+        <div className="pwa-launch-glow" aria-hidden="true" />
+        <div className="pwa-launch-card">
+          <div className="pwa-launch-mark"><Image src="/icons/icon-192.png" alt="" width={98} height={98} priority /></div>
+          <p className="pwa-launch-kicker">Dodola Ifa Boru</p>
+          <h1>School Portal</h1>
+          <p className="pwa-launch-message">Preparing your workspace</p>
+          <div className="pwa-launch-progress" aria-hidden="true"><span /></div>
+        </div>
+        <div className="pwa-launch-waves" aria-hidden="true"><span /><span /><span /></div>
+      </div>
+    )}
     {!installEvent || installed || dismissed ? null : <aside className="pwa-install-suggestion" aria-label="Install school portal">
       <button className="pwa-install-dismiss" type="button" aria-label="Dismiss install suggestion" onClick={() => setDismissed(true)}>×</button>
       <div className="pwa-install-suggestion-icon" aria-hidden="true">⌂</div>
