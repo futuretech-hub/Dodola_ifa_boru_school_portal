@@ -447,9 +447,27 @@ a {
 
 .forgot-button:hover,
 .forgot-button:focus-visible {
-  color: var(--blue-500);  color: var(--blue-500);
+  color: var(--blue-500);
   outline: none;
   text-decoration: underline;
+}
+
+.forgot-button:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+.recovery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.recovery-actions .forgot-button {
+  font-size: 0.84rem;
 }
 
 .recovery-panel {

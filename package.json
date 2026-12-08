@@ -11,6 +11,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test:recovery": "node --experimental-strip-types scripts/test-recovery.mjs",
+    "check:smtp": "node --env-file=.env.local scripts/check-smtp.mjs",
     "typecheck": "tsc --noEmit",
     "cap:sync": "npx cap sync android",
     "cap:open": "npx cap open android",
@@ -22,13 +24,16 @@
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "next": "16.4.6",
+    "nodemailer": "^10.6.4",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

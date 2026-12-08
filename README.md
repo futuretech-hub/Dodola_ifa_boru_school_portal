@@ -60,8 +60,15 @@ Run the SQL files in this order in the Supabase SQL editor:
 3. `supabase/portal_features.sql`
 4. `supabase/academic_leadership.sql`
 5. `supabase/real_email_recovery.sql` (for an existing database; the base schema already includes the column)
+6. `supabase/otp_recovery.sql` (SMTP OTP recovery: `profiles.recovery_email` and the `recovery_challenges` table)
 
-Then configure the two public environment variables and the server-only `SUPABASE_SERVICE_ROLE_KEY` in Vercel for Production, Preview, and Development. See [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md), [`docs/VERCEL_SETUP.md`](docs/VERCEL_SETUP.md), and [`docs/REAL_EMAIL_SETUP.md`](docs/REAL_EMAIL_SETUP.md).
+Then configure the two public environment variables, the server-only `SUPABASE_SERVICE_ROLE_KEY`, and the `SMTP_*` / `RECOVERY_*` variables in Vercel for Production, Preview, and Development. Password recovery sends a six-digit OTP over SMTP (MailerSend) and is verified server-side. See [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md), [`docs/VERCEL_SETUP.md`](docs/VERCEL_SETUP.md), [`docs/SMTP_SETUP_CHECKLIST.md`](docs/SMTP_SETUP_CHECKLIST.md), [`docs/REAL_EMAIL_SETUP.md`](docs/REAL_EMAIL_SETUP.md), and [`docs/SMTP_OTP_RECOVERY.md`](docs/SMTP_OTP_RECOVERY.md).
+
+Check SMTP configuration and delivery without deploying:
+
+```bash
+node --env-file=.env.local scripts/check-smtp.mjs your.address@example.com
+```
 
 ## PWA and synchronization
 
