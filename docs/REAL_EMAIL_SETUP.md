@@ -1,21 +1,36 @@
-# Real student email and free OTP recovery setup
+# Full-name login and real-email OTP recovery
 
-The portal now uses the email entered during registration as the canonical Supabase Auth email. Students can also open **Student profile**, replace an old address with a real one, and save it. Supabase sends a confirmation message when an Auth email is changed; the new address must be confirmed before it should be used for recovery.
+Students register and log in with their full name and password. Registration email is optional. Internally, Supabase Auth uses a synthetic address derived from the full name so that the real email is never required for normal login. After approval, the student can add or update a real recovery email in **Student profile**.
 
-## Recommended free SMTP provider
+Password recovery asks for the full name and the real email saved in `student_profiles.email`. The server verifies the pair, temporarily assigns that email to the Auth account, and asks Supabase to send the OTP. After the OTP is verified and the password is changed, the server restores the synthetic Auth address so full-name login keeps working.
 
-Brevo is the recommended starting point for a small school deployment because its official free SMTP plan advertises up to 300 emails per day. Create an account at <https://www.brevo.com/free-smtp-server/>, verify the sender address or school domain, and create an SMTP key. Do not put the key in this repository, `.env.local`, the frontend, or GitHub Actions.
+## Database migration
 
-## Supabase Dashboard
+For an existing project, run `supabase/real_email_recovery.sql` once in Supabase Dashboard → SQL Editor. A fresh install gets the column from `supabase/schema.sql`.
 
-1. Open **Authentication → Providers → Email** and enable email/password authentication.
-2. Open **Authentication → URL Configuration**. Set the Site URL to `https://dodolaifaboruspecialboardingschoolportal.vercel.app` and add `http://localhost:3000/reset-password` plus `https://dodolaifaboruspecialboardingschoolportal.vercel.app/reset-password` to Redirect URLs.
-3. Open **Authentication → SMTP Settings** and enter the SMTP host, port, username, password/API key, and verified sender from Brevo. These values stay only in Supabase.
-4. Open **Authentication → Email Templates → Reset Password**. Keep the template's recipient and branding, and include the six-digit variable `{{ .Token }}` prominently in the message. Explain that it expires and must be entered in the portal. The portal calls `resetPasswordForEmail`, `verifyOtp({ email, token, type: "recovery" })`, and then `updateUser({ password })`.
-5. Send a test recovery email from a real student account. Supabase's default request throttle is one recovery request per user per 60 seconds, so repeated tests must wait before requesting another code.
+## Server environment variable
 
-The built-in Supabase email provider can be used for initial testing, but its current project limit is very low. SMTP credentials are provider secrets and must never be committed.
+Add `SUPABASE_SERVICE_ROLE_KEY` to Vercel for Production, Preview, and Development as a server-only variable. Do not name it `NEXT_PUBLIC_*`, put it in browser code, commit it, or share it in chat. The recovery API requires this key to match names and emails without exposing student records through the public client.
 
-## Important migration note
+## MailerSend sandbox SMTP
 
-Existing accounts created before this feature may still have an address ending in `@students.dodola.local`. Those accounts should sign in with the existing account, open **Student profile**, enter a real email, save it, and confirm the verification message. New registrations require a real email and no longer generate a fake address.
+MailerSend's free sandbox/test domain can be used without a custom domain or payment card. It is intended for testing and is limited to 100 emails per month and up to two unique recipients until approval. Create an SMTP user in MailerSend and keep its password private.
+
+In Supabase Dashboard → Authentication → SMTP Settings, use:
+
+- Host: `smtp.mailersend.net`
+- Port: `587` (TLS/STARTTLS; port `2525` is an alternative)
+- Username/password: the generated MailerSend SMTP credentials
+- Sender name: `Dodola Ifa Boru School`
+- Sender email: `hello@test-dnvo4d9j7d3g5r86.mlsender.net`
+
+In Authentication → Providers → Email, keep Email enabled and disable **Confirm email** so registration creates a session immediately. In Authentication → URL Configuration, set the Site URL to `https://dodolaifaboruspecialboardingschoolportal.vercel.app` and allow `https://dodolaifaboruspecialboardingschoolportal.vercel.app/reset-password` plus `http://localhost:3000/reset-password`.
+
+In Authentication → Email Templates → Reset Password, include `{{ .Token }}` prominently. Supabase SMTP only delivers the OTP; it does not validate normal login credentials or homeroom approval.
+
+## Troubleshooting
+
+- “Use the exact full name…” means the normal full-name/password login values do not match Supabase Auth. SMTP is not involved.
+- A generic recovery success message means the name/email pair did not match, intentionally without revealing which field was wrong.
+- A missing service-role message means `SUPABASE_SERVICE_ROLE_KEY` is absent from the server environment.
+- A provider message during Send OTP points to Supabase SMTP configuration, MailerSend sender/test-domain restrictions, rate limits, or the recipient address. Wait for Supabase's recovery throttle before repeating a test.

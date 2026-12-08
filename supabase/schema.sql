@@ -51,6 +51,7 @@ create table if not exists public.profiles (
 
 create table if not exists public.student_profiles (
   id uuid primary key references public.profiles(id) on delete cascade,
+  email text,
   gender text check (gender in ('Male', 'Female')),
   date_of_birth date,
   profile_photo_url text,

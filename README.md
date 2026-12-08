@@ -59,8 +59,9 @@ Run the SQL files in this order in the Supabase SQL editor:
 2. `supabase/teacher_setup.sql`
 3. `supabase/portal_features.sql`
 4. `supabase/academic_leadership.sql`
+5. `supabase/real_email_recovery.sql` (for an existing database; the base schema already includes the column)
 
-Then configure the two public environment variables in Vercel for Production, Preview, and Development. See [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md) and [`docs/VERCEL_SETUP.md`](docs/VERCEL_SETUP.md).
+Then configure the two public environment variables and the server-only `SUPABASE_SERVICE_ROLE_KEY` in Vercel for Production, Preview, and Development. See [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md), [`docs/VERCEL_SETUP.md`](docs/VERCEL_SETUP.md), and [`docs/REAL_EMAIL_SETUP.md`](docs/REAL_EMAIL_SETUP.md).
 
 ## PWA and synchronization
 
@@ -113,8 +114,8 @@ Use the Vercel project settings to configure the public Supabase variables and t
 
 ## Real student email and password recovery
 
-New student registration uses the real email entered by the student; fake `.local` Auth addresses are no longer generated for new accounts. The Student profile page reads the canonical Supabase Auth email and lets an authenticated student request an email change. Supabase sends a verification message to the new address before it should be used for recovery. Existing legacy accounts can replace their old fake address from Student profile.
+Registration email is optional. New students log in with their full name and password; the portal stores an internal synthetic Auth address and stores the optional real address separately in `student_profiles.email`. Students can add the real address later from Student profile without changing full-name login.
 
-The landing page's **Forgot password?** flow asks for the real email, sends a six-digit OTP, verifies it with Supabase Auth, and lets the student choose a new password of at least six characters. The public fallback route is `/reset-password` for recovery-link sessions. Detailed dashboard configuration, redirect URLs, email-template instructions, and free SMTP setup are in [`docs/REAL_EMAIL_SETUP.md`](docs/REAL_EMAIL_SETUP.md).
+The landing page's **Forgot password?** flow asks for full name and the real profile email, sends a six-digit OTP, verifies it with Supabase Auth, and lets the student choose a new password of at least six characters. The server-only recovery routes temporarily switch Auth to the verified email and restore full-name login after reset. The public fallback route is `/reset-password` for recovery-link sessions. Detailed configuration is in [`docs/REAL_EMAIL_SETUP.md`](docs/REAL_EMAIL_SETUP.md).
 
-Brevo is the recommended free SMTP starting point for a small deployment. Create and verify the sender/domain at Brevo, then enter the SMTP credentials only in Supabase Dashboard → Authentication → SMTP Settings. Never commit SMTP credentials to this repository, `.env.local`, Vercel frontend variables, or GitHub Actions.
+MailerSend's test domain is the current no-card setup. Enter its SMTP credentials only in Supabase Dashboard → Authentication → SMTP Settings. Never commit SMTP credentials or `SUPABASE_SERVICE_ROLE_KEY` to this repository, frontend variables, or GitHub Actions.

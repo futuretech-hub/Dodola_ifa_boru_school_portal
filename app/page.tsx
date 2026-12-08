@@ -4,7 +4,7 @@ import Image from "next/image";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DecorativeWaves } from "@/components/DecorativeWaves";
-import { authEmailForIdentifier, supabase } from "@/lib/supabase";
+import { studentAuthEmail, supabase } from "@/lib/supabase";
 import { describeQueryError } from "@/lib/query-errors";
 
 type Mode = "login" | "register";
@@ -177,6 +177,7 @@ export default function Home() {
   const [isResetting, setIsResetting] = useState(false);
   const [recoveryStage, setRecoveryStage] = useState<RecoveryStage>("closed");
   const [recoveryEmail, setRecoveryEmail] = useState("");
+  const [recoveryName, setRecoveryName] = useState("");
   const [recoveryOtp, setRecoveryOtp] = useState("");
   const [recoveryPassword, setRecoveryPassword] = useState("");
   const [recoveryConfirmPassword, setRecoveryConfirmPassword] = useState("");
@@ -194,19 +195,23 @@ export default function Home() {
     event.preventDefault();
     setErrorMessage(""); setStatusMessage("");
     const formData = new FormData(event.currentTarget);
+    const fullName = String(formData.get("recovery-name") ?? "").trim();
     const email = String(formData.get("recovery-email") ?? "").trim().toLowerCase();
-    if (!email || !email.includes("@")) { setErrorMessage("Enter the real email address saved in your student profile."); return; }
+    if (fullName.length < 3) { setErrorMessage("Enter the full name used during registration."); return; }
+    if (!email || !email.includes("@")) { setErrorMessage("Enter the real email address saved in the student profile."); return; }
     setIsResetting(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
+    const response = await fetch("/api/auth/recovery/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fullName, email }),
+    });
+    const result = await response.json().catch(() => ({}));
     setIsResetting(false);
-    if (error) {
-      const detail = error.message.toLowerCase();
-      const configurationProblem = detail.includes("smtp") || detail.includes("email") || detail.includes("unexpected") || detail.includes("server");
-      setErrorMessage(configurationProblem
-        ? "Supabase could not deliver the reset code. Check that Custom SMTP is saved, the MailerSend test-domain sender matches the Sender email, and the SMTP user/password are correct. Supabase says: " + error.message
-        : `Supabase could not send the reset code: ${error.message}`);
+    if (!response.ok) {
+      setErrorMessage(result.error ?? "Supabase could not deliver the reset code. Check SMTP settings, the MailerSend sender, and the student profile email.");
       return;
     }
+    setRecoveryName(fullName);
     setRecoveryEmail(email);
     setRecoveryStage("verify");
     setStatusMessage("A six-digit reset code was sent. Check your email and enter it below.");
@@ -233,6 +238,11 @@ export default function Home() {
     const { error } = await supabase.auth.updateUser({ password: recoveryPassword });
     setIsResetting(false);
     if (error) { setErrorMessage(error.message); return; }
+    const restoreResponse = await fetch("/api/auth/recovery/restore-login", { method: "POST" });
+    if (!restoreResponse.ok) {
+      setErrorMessage("Your password changed, but the internal login address could not be restored. Contact the administrator before signing out.");
+      return;
+    }
     await supabase.auth.signOut();
     setRecoveryStage("closed");
     setRecoveryOtp(""); setRecoveryPassword(""); setRecoveryConfirmPassword("");
@@ -260,7 +270,7 @@ export default function Home() {
 
     if (isLogin) {
       const { data: signInData, error } = await supabase.auth.signInWithPassword({
-        email: authEmailForIdentifier(fullName),
+        email: studentAuthEmail(fullName),
         password,
       });
 
@@ -270,7 +280,7 @@ export default function Home() {
           message.includes("invalid login credentials")
             ? fullName.includes("@")
               ? "The email address or password is incorrect. Homeroom approval does not change login credentials, and SMTP only affects password-recovery emails. Check the exact email and password used during registration."
-              : "New student accounts sign in with the real email entered during registration, not the student name. Enter that email and password. Older legacy accounts may still use name-based login."
+              : "Use the exact full name and password used during registration. Homeroom approval changes account status, not the login format."
             : error.message,
         );
       } else {
@@ -303,10 +313,10 @@ export default function Home() {
       return;
     }
 
-    if (!email || !email.includes("@")) { setErrorMessage("Enter a valid email address so the school can verify your account and send password recovery codes."); setIsSubmitting(false); return; }
+    if (email && !email.includes("@")) { setErrorMessage("Enter a valid email address, or leave it empty and add it later in your profile."); setIsSubmitting(false); return; }
 
     const { data, error: signUpError } = await supabase.auth.signUp({
-      email,
+      email: studentAuthEmail(fullName),
       password,
       options: { data: { full_name: fullName } },
     });
@@ -326,6 +336,7 @@ export default function Home() {
     const { error: profileError } = await supabase.from("student_profiles").upsert({
       id: data.user.id,
       gender,
+      email: email || null,
     });
 
     const { error: applicationError } = await supabase.from("student_applications").upsert({
@@ -369,8 +380,8 @@ export default function Home() {
             <h2>{isLogin ? "Welcome back" : "Create your account"}</h2>
             <p>
               {isLogin
-                ? "Log in to continue to your school workspace."
-                : "Register your account to get started."}
+                ? "Log in with your full name and password to continue."
+                : "Register with your full name and add a recovery email now or later."}
             </p>
           </div>
 
@@ -410,14 +421,14 @@ export default function Home() {
               <FieldShell>
                 <span className="field-icon" aria-hidden="true">@</span>
                 <label className="sr-only" htmlFor="email">Email address</label>
-                <input id="email" name="email" type="email" placeholder="Real email address" autoComplete="email" required />
+                <input id="email" name="email" type="email" placeholder="Email address (optional)" autoComplete="email" />
               </FieldShell>
             )}
 
             {isLogin && (
               <>
                 <label className="sr-only" htmlFor="full-name">
-                  Email address
+                  Full name
                 </label>
                 <FieldShell>
                   <UserIcon />
@@ -425,8 +436,8 @@ export default function Home() {
                     id="full-name"
                     name="full-name"
                     type="text"
-                    placeholder="Email address"
-                    autoComplete="email"
+                    placeholder="Full name"
+                    autoComplete="name"
                     required
                   />
                 </FieldShell>
@@ -479,8 +490,9 @@ export default function Home() {
 
             {isLogin && (
               <button className="forgot-button" type="button" onClick={() => {
-                const identifier = String((document.getElementById("full-name") as HTMLInputElement | null)?.value ?? "").trim().toLowerCase();
-                setRecoveryEmail(identifier.includes("@") ? identifier : "");
+                const identifier = String((document.getElementById("full-name") as HTMLInputElement | null)?.value ?? "").trim();
+                setRecoveryName(identifier);
+                setRecoveryEmail("");
                 setRecoveryStage("request"); setErrorMessage(""); setStatusMessage("");
               }}>
                 Forgot password?
@@ -507,8 +519,9 @@ export default function Home() {
               </div>
               {recoveryStage === "request" && (
                 <form onSubmit={sendRecoveryCode} className="recovery-form">
-                  <p>Enter the real email address connected to your student account. We will send a six-digit OTP.</p>
-                  <FieldShell><span className="field-icon" aria-hidden="true">@</span><label className="sr-only" htmlFor="recovery-email">Email address</label><input id="recovery-email" name="recovery-email" type="email" placeholder="Email address" autoComplete="email" value={recoveryEmail} onChange={(event) => setRecoveryEmail(event.target.value.toLowerCase())} required /></FieldShell>
+                  <p>Enter your full name and the real email saved in your student profile. We will send a six-digit OTP to that address.</p>
+                  <FieldShell><UserIcon /><label className="sr-only" htmlFor="recovery-name">Full name</label><input id="recovery-name" name="recovery-name" type="text" placeholder="Full name" value={recoveryName} onChange={(event) => setRecoveryName(event.target.value)} required /></FieldShell>
+                  <FieldShell><span className="field-icon" aria-hidden="true">@</span><label className="sr-only" htmlFor="recovery-email">Email address</label><input id="recovery-email" name="recovery-email" type="email" placeholder="Real email address" autoComplete="email" value={recoveryEmail} onChange={(event) => setRecoveryEmail(event.target.value.toLowerCase())} required /></FieldShell>
                   <button className="primary-button" type="submit" disabled={isResetting}>{isResetting ? "Sending…" : "Send OTP"}</button>
                 </form>
               )}

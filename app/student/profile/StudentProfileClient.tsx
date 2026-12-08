@@ -10,7 +10,6 @@ export default function StudentProfilePage() {
   const [userId, setUserId] = useState("");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [originalEmail, setOriginalEmail] = useState("");
   const [gender, setGender] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [phone, setPhone] = useState("");
@@ -28,11 +27,9 @@ export default function StudentProfilePage() {
       }
 
       setUserId(userData.user.id);
-      setEmail(userData.user.email ?? "");
-      setOriginalEmail(userData.user.email ?? "");
       const [profileResult, studentProfileResult] = await Promise.all([
         supabase.from("profiles").select("full_name").eq("id", userData.user.id).single(),
-        supabase.from("student_profiles").select("gender, date_of_birth, phone, emergency_contact_name, emergency_contact_phone").eq("id", userData.user.id).maybeSingle(),
+        supabase.from("student_profiles").select("email, gender, date_of_birth, phone, emergency_contact_name, emergency_contact_phone").eq("id", userData.user.id).maybeSingle(),
       ]);
 
       const loadError = firstQueryError([profileResult, studentProfileResult]);
@@ -40,6 +37,7 @@ export default function StudentProfilePage() {
       const profile = profileResult.data;
       const studentProfile = studentProfileResult.data;
       setFullName(profile?.full_name ?? "");
+      setEmail(studentProfile?.email ?? "");
       setGender(studentProfile?.gender ?? "");
       setDateOfBirth(studentProfile?.date_of_birth ?? "");
       setPhone(studentProfile?.phone ?? "");
@@ -55,23 +53,14 @@ export default function StudentProfilePage() {
     setMessage("");
     setErrorMessage("");
 
-    if (!email.trim() || !email.includes("@")) {
+    if (email.trim() && !email.includes("@")) {
       setErrorMessage("Enter a valid email address. It is used for password recovery.");
       return;
     }
 
-    if (email.trim().toLowerCase() !== originalEmail.trim().toLowerCase()) {
-      const { error: emailError } = await supabase.auth.updateUser({ email: email.trim().toLowerCase() });
-      if (emailError) {
-        setErrorMessage(`We could not update your email: ${emailError.message}`);
-        return;
-      }
-      setOriginalEmail(email.trim().toLowerCase());
-      setMessage("A verification email was sent to your new address. Confirm it before using password recovery.");
-    }
-
     const { error } = await supabase.from("student_profiles").upsert({
       id: userId,
+      email: email.trim().toLowerCase() || null,
       gender: gender || null,
       date_of_birth: dateOfBirth || null,
       phone: phone || null,
@@ -86,7 +75,7 @@ export default function StudentProfilePage() {
       return;
     }
 
-    if (email.trim().toLowerCase() === originalEmail.trim().toLowerCase()) setMessage("Your profile has been saved.");
+    setMessage(email.trim() ? "Your profile has been saved. This email will be used for password recovery." : "Your profile has been saved. Add an email before using password recovery.");
   };
 
   return (
@@ -103,8 +92,8 @@ export default function StudentProfilePage() {
           </label>
           <label>
             Email address
-            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
-            <small>Use an address you can access. Supabase sends a verification email when this address changes.</small>
+            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+            <small>Optional during registration, but required for password recovery. This does not change full-name login.</small>
           </label>
           <label>
             Gender
