@@ -32,20 +32,52 @@ This only affects Supabase's own messages (invites, confirmations). Password
 recovery now goes through the application's own delivery path, so **you are not
 blocked on this step**.
 
-## Part 2 — Fix the auth settings that are wrong today
+## Part 2 — Auth settings
 
-Dashboard → **Authentication → Providers / Emails / URL Configuration**:
+### The OTP length setting is optional for this feature
 
-| Setting | Current | Change to | Why |
+`mailer_otp_length` and `mailer_otp_exp` configure **Supabase's own OTP emails**.
+Password recovery no longer uses them: the portal generates its own six-digit code,
+stores its own hash, and applies its own ten-minute expiry
+(`lib/auth/recovery-core.ts`). The flow works with the current value of `8`.
+
+Changing it is only worth doing if some other Supabase message starts sending a
+code (a magic link or a confirmation-email OTP). Safe values then: length `6`,
+expiration `600`–`3600`.
+
+### Where the setting lives, and where it does not
+
+Supabase has moved this control twice, which is why it can look missing:
+
+- **Dashboard:** **Authentication → Sign In / Providers → Auth Providers → Email →
+  Email OTP Length / Email OTP Expiration**. On older layouts it is under
+  **Authentication → Providers → Email**. It is **not** under "Emails" (that tab
+  holds SMTP Settings and Templates only).
+- **Not in the API MCP connector.** The connector exposes an `update_auth_config`
+  tool, but its schema only accepts `site_url`, `uri_allow_list`, `jwt_exp`,
+  signup toggles, and the email/phone enable flags. There is no OTP field, so this
+  one value has to be changed in the dashboard.
+- **Scriptable alternative:** the Management API accepts it, if you would rather
+  not click through the UI.
+
+  ```bash
+  curl -X PATCH "https://api.supabase.com/v1/projects/ssyejdynzwwvvijhgluw/config/auth" \
+    -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+    -H "Content-Type: application/json" \
+    -d '{"mailer_otp_length": 6, "mailer_otp_exp": 600}'
+  ```
+
+### Settings to leave alone
+
+| Setting | Current | Keep as | Why |
 | --- | --- | --- | --- |
-| OTP length (`mailer_otp_length`) | `8` | `6` | The portal validates six digits; eight would fail. |
-| OTP expiry (`mailer_otp_exp`) | `3600` | `600` | An hour is needlessly long for a code. |
-| Confirm email | off | keep off | Registration must create a session immediately. |
-| Site URL | production URL | keep | Correct. |
-| Redirect URLs | `/reset-password` (prod + localhost) | keep | The page redirects to `/?recovery=start`, which opens the recovery panel. |
+| Confirm email | off | off | Registration must create a session immediately. |
+| Site URL | production URL | production URL | Correct. |
+| Redirect URLs | `/reset-password` (prod + localhost) | unchanged | The page redirects to `/?recovery=start`, which opens the recovery panel. |
+| SMTP Settings | MailerSend sandbox | unchanged | Still used by Supabase's own messages. |
 
-Nothing else in Auth needs to change. Do **not** enable "Confirm email" and do not
-switch login to email-based — the portal signs students in by full name.
+Do **not** enable "Confirm email" and do not switch login to email-based — the
+portal signs students in by full name.
 
 ## Part 3 — Environment variables
 

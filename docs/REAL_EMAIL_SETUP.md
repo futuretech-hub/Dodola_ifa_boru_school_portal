@@ -92,10 +92,11 @@ The SMTP fields in **Authentication → Emails** (host `smtp.mailersend.net`, po
 they are **no longer used by password recovery**. They only affect Supabase's own
 messages. Two points to be careful about:
 
-- **Do not set `mailer_otp_length` to 8.** It was `8` and the portal's UI expects
-  six digits. With this flow the value no longer matters for recovery, but any
-  future Supabase-side OTP would send eight digits and fail validation. Safe
-  value: `6`, with `mailer_otp_exp` at `600`–`3600`.
+- **`mailer_otp_length` is currently `8` and does not affect recovery.** The portal
+  generates its own six-digit code, so this flow works unchanged. Only a
+  Supabase-sent OTP would use that value; set it to `6` (expiration `600`) if you
+  ever rely on one. Location: Authentication → Sign In / Providers → Email, not the
+  Emails tab.
 - **Do not change the Reset Password template to include `{{ .Token }}`** believing
   it will be used. Recovery mail now comes from the portal itself with the school
   layout in `lib/auth/recovery.ts`.
