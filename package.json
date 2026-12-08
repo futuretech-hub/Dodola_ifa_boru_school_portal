@@ -17,7 +17,8 @@
     "typecheck": "tsc --noEmit",
     "cap:sync": "npx cap sync android",
     "cap:open": "npx cap open android",
-    "cap:build:debug": "npm run build && npm run cap:sync && cd android && ./gradlew assembleDebug"
+    "cap:build:debug": "npm run build && npm run cap:sync && cd android && ./gradlew assembleDebug",
+    "test:otp": "node scripts/test-otp.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",

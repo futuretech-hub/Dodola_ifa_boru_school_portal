@@ -476,6 +476,75 @@ a {
   text-decoration: none;
 }
 
+/* Six-box one-time-code entry. Square-ish boxes with a small radius, sized so
+   all six fit on a narrow phone without wrapping. */
+.otp-input {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.otp-box {
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 1.5px solid rgba(31, 78, 121, 0.28);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--blue-900);
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  caret-color: var(--blue-500);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.otp-box:hover:not(:disabled) {
+  border-color: rgba(31, 78, 121, 0.45);
+}
+
+.otp-box:focus,
+.otp-box:focus-visible {
+  border-color: var(--blue-500);
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(22, 139, 250, 0.22);
+}
+
+.otp-box.is-filled {
+  border-color: rgba(31, 78, 121, 0.5);
+  background: rgba(244, 248, 253, 0.95);
+}
+
+.otp-box:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 380px) {
+  .otp-input {
+    gap: 6px;
+  }
+
+  .otp-box {
+    border-radius: 8px;
+    font-size: 1.2rem;
+  }
+}
+
+html[data-theme="dark"] .otp-box {
+  border-color: rgba(168, 202, 255, 0.28);
+  background: rgba(20, 30, 45, 0.85);
+  color: #e8f1ff;
+}
+
+html[data-theme="dark"] .otp-box.is-filled {
+  border-color: rgba(168, 202, 255, 0.5);
+  background: rgba(28, 42, 62, 0.92);
+}
+
 .recovery-actions {
   display: flex;
   flex-wrap: wrap;
