@@ -96,10 +96,12 @@ JDK installed:
 npm run cap:build:debug
 ```
 
-For public distribution, create a release signing key and keep it in a secure
-secret store. Do not commit keystores, passwords, or generated APKs to this
-repository. A production APK download link should be added only after a
-signed release artifact has been built and hosted.
+The GitHub Actions workflow publishes a directly installable debug-signed APK
+to the stable `android-latest` release URL used by the website's **Get the
+app** suggestion. This is suitable for direct installation and preserves the
+live-portal update behavior. For Google Play distribution, replace the debug
+build with a release keystore stored in GitHub Actions secrets; never commit
+keystores, passwords, or generated APKs to this repository.
 
 ## Deployment
 

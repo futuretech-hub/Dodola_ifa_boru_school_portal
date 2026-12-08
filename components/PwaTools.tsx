@@ -8,6 +8,8 @@ type InstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
+const ANDROID_APK_URL = "https://github.com/futuretech-hub/Dodola_ifa_boru_school_portal/releases/download/android-latest/dodola-ifa-boru-school-portal.apk";
+
 function isStandaloneApp() {
   return window.matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)").matches
     || Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
@@ -18,18 +20,25 @@ export function PwaTools() {
   const [installed, setInstalled] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [showLaunch, setShowLaunch] = useState(false);
+  const [nativeApp, setNativeApp] = useState(false);
+  const [androidDismissed, setAndroidDismissed] = useState(false);
 
   useEffect(() => {
+    const capacitor = (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+    const nativeTimer = window.setTimeout(() => {
+      setNativeApp(Boolean(capacitor?.isNativePlatform?.()) || window.location.protocol === "capacitor:");
+    }, 0);
     if (isStandaloneApp()) {
       const showTimer = window.setTimeout(() => setShowLaunch(true), 0);
       const hideTimer = window.setTimeout(() => setShowLaunch(false), 1450);
       return () => {
+        window.clearTimeout(nativeTimer);
         window.clearTimeout(showTimer);
         window.clearTimeout(hideTimer);
       };
     }
 
-    return undefined;
+    return () => window.clearTimeout(nativeTimer);
   }, []);
 
   useEffect(() => {
@@ -76,6 +85,12 @@ export function PwaTools() {
       <div className="pwa-install-suggestion-icon" aria-hidden="true">⌂</div>
       <div className="pwa-install-suggestion-copy"><strong>Use the portal like an app</strong><span>Install for fast startup and automatic updates.</span></div>
       <button className="pwa-install-button" type="button" onClick={() => void install()}>Install app</button>
+    </aside>}
+    {!nativeApp && !androidDismissed && <aside className="android-app-suggestion" aria-label="Get the Android app">
+      <button className="android-app-dismiss" type="button" aria-label="Dismiss Android app suggestion" onClick={() => setAndroidDismissed(true)}>×</button>
+      <div className="android-app-icon" aria-hidden="true">▣</div>
+      <div className="android-app-copy"><strong>Get the Dodola Ifa Boru app</strong><span>Install the Android app for a focused portal experience.</span></div>
+      <a className="android-app-button" href={ANDROID_APK_URL}>Get the app</a>
     </aside>}
   </>;
 }

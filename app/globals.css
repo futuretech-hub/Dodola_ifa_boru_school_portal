@@ -2212,3 +2212,93 @@ html[data-theme="dark"] .dashboard-loading { color: #b8c9df; }
   .pwa-launch-glow,
   .pwa-launch-progress span { animation-duration: 1ms; animation-iteration-count: 1; }
 }
+
+/* Android app download suggestion */
+.android-app-suggestion {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 850;
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1fr) auto;
+  align-items: center;
+  gap: 13px;
+  width: min(470px, calc(100vw - 32px));
+  padding: 14px 16px;
+  border: 1px solid rgba(69, 132, 211, .36);
+  border-radius: 18px;
+  background: rgba(248, 252, 255, .97);
+  box-shadow: 0 18px 45px rgba(10, 45, 88, .2);
+  color: #08275d;
+  backdrop-filter: blur(16px);
+}
+
+.android-app-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #0c4a9b, #06275d);
+  color: #f7c84a;
+  font-size: 1.35rem;
+  font-weight: 900;
+}
+
+.android-app-copy { display: grid; gap: 3px; min-width: 0; }
+.android-app-copy strong { font-size: .88rem; line-height: 1.2; }
+.android-app-copy span { color: #547092; font-size: .73rem; line-height: 1.35; }
+
+.android-app-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 13px;
+  border-radius: 10px;
+  background: #0a55a5;
+  color: #fff;
+  font-size: .78rem;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.android-app-button:hover,
+.android-app-button:focus-visible { background: #073f82; }
+
+.android-app-dismiss {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #6b83a3;
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+html[data-theme="dark"] .android-app-suggestion {
+  border-color: rgba(104, 173, 255, .35);
+  background: rgba(10, 34, 70, .97);
+  color: #e4f0ff;
+  box-shadow: 0 18px 45px rgba(0, 0, 0, .35);
+}
+
+html[data-theme="dark"] .android-app-copy span { color: #a9c4e7; }
+html[data-theme="dark"] .android-app-dismiss { color: #abc4e5; }
+
+@media (max-width: 620px) {
+  .android-app-suggestion {
+    right: 12px;
+    bottom: 12px;
+    grid-template-columns: auto 1fr;
+    width: calc(100vw - 24px);
+  }
+
+  .android-app-button { grid-column: 2; width: max-content; }
+}
