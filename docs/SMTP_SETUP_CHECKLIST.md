@@ -79,6 +79,75 @@ Supabase has moved this control twice, which is why it can look missing:
 Do **not** enable "Confirm email" and do not switch login to email-based — the
 portal signs students in by full name.
 
+## Gmail SMTP: exact steps
+
+This is the path that needs no domain and no new phone number.
+
+### 1. Turn on 2-Step Verification
+
+Google Account → **Security** → **2-Step Verification** must read *On*. Google
+will not create App Passwords without it, and the App Passwords page simply does
+not exist until it is enabled.
+
+### 2. Create the App Password
+
+Open `https://myaccount.google.com/apppasswords` directly (it is hard to find in
+the menus). Name it `School Portal`, click **Create**, and copy the 16 characters.
+
+Google shows it once. Paste it without the spaces.
+
+If the page says the option is unavailable, the account uses security keys only,
+has Advanced Protection on, or is a work/school account where the administrator
+disabled them.
+
+### 3. Fill in the variables
+
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=yourname@gmail.com
+SMTP_PASSWORD=abcdefghijklmnop        # the 16 characters, no spaces
+SMTP_FROM=yourname@gmail.com          # must be this exact address
+SMTP_SENDER_NAME=Dodola Ifa Boru Special Boarding School
+```
+
+`SMTP_FROM` must equal `SMTP_USER`. Gmail rewrites the From header for any other
+address, so a mismatch looks like it works while mail arrives from your personal
+address.
+
+### 4. Generate the two secrets
+
+```bash
+npm run gen:secrets
+```
+
+Copy the two lines it prints. They are server-only: no `NEXT_PUBLIC_` prefix.
+
+### 5. Verify before touching the app
+
+```bash
+npm run check:smtp                          # config + handshake + login
+npm run check:smtp yourname@gmail.com       # one real message
+```
+
+`535 Username and Password not accepted` means a normal Gmail password was used
+instead of an App Password. `534 Application-specific password required` means
+2-Step Verification is on but the App Password is missing.
+
+### 6. Add the same variables to Vercel
+
+Project → **Settings → Environment Variables**, for **Production**, **Preview**,
+and **Development**. Then **redeploy**: environment changes are read at build time.
+
+### Gmail limits
+
+- 500 recipients per rolling 24 hours on a free account, 2,000 on Google Workspace.
+- Counted per recipient, not per message, and the window is rolling, not midnight.
+- Exceeding it blocks all sending from that mailbox, including normal Gmail, for up
+  to 24 hours.
+- Fine for password resets at this school's volume; not a long-term substitute for
+  a verified school domain.
+
 ## Part 3 — Environment variables
 
 Add to `.env.local` and to Vercel for **Production, Preview, and Development**:
