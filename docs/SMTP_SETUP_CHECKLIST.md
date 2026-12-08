@@ -139,6 +139,28 @@ instead of an App Password. `534 Application-specific password required` means
 Project → **Settings → Environment Variables**, for **Production**, **Preview**,
 and **Development**. Then **redeploy**: environment changes are read at build time.
 
+### Never paste an App Password into a chat
+
+An App Password is a full credential for sending mail as your Gmail account. If it
+is ever exposed, revoke that one password at
+`https://myaccount.google.com/apppasswords` — do not change your Google password,
+and do not disable 2-Step Verification.
+
+### Known issue: App Passwords from `myaccount.google.com`
+
+Do not use the **App Password** generated at `myaccount.google.com/apppasswords`
+for this project. In testing it produced `ECONNECTION Connection closed
+unexpectedly` / `535` on `smtp.gmail.com:587`, because that credential is scoped to
+a Google account and not always to SMTP for a personal Gmail. Use one of:
+
+- **Google Workspace:** Admin console → Apps → Google Workspace → Gmail → End User
+  Access → **Allow per-user outbound gateways**, then create the App Password for
+  that Workspace user. Workspace SMTP relay is `smtp-relay.gmail.com` with port 587.
+- **Personal Gmail:** use an SMTP-capable relay (Brevo, MailerSend, or a school
+  domain) instead, or send through the Gmail API with OAuth.
+
+Port 25 is blocked on Vercel; 465 and 587 are open.
+
 ### Gmail limits
 
 - 500 recipients per rolling 24 hours on a free account, 2,000 on Google Workspace.

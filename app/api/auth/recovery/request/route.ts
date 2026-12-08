@@ -15,6 +15,11 @@ import {
   sendOtpEmail,
 } from "@/lib/auth/recovery";
 
+// Vercel allows SMTP on 465/587 (port 25 is blocked) but a stalled handshake
+// still has to fail before the function's limit. 8 s is under the default
+// 10 s Hobby budget, and Fluid compute raises that to 300 s anyway.
+export const maxDuration = 30;
+
 const GENERIC_MESSAGE =
   "If the full name and recovery email match an active account, a six-digit code has been sent.";
 
@@ -174,7 +179,9 @@ export async function POST(request: Request) {
   try {
     await sendOtpEmail(account.email, code, account.fullName);
   } catch (error) {
-    console.error("[recovery] SMTP delivery failed", error);
+    const code = (error as { code?: string }).code ?? "";
+    const connectionProblem = ["ETIMEDOUT", "ECONNECTION", "ESOCKET", "EDNS", "ECONNREFUSED"].includes(code);
+    console.error("[recovery] SMTP delivery failed", code || error);
     // Invalidate the code we could not deliver so it cannot be guessed later.
     await admin
       .from("recovery_challenges")
@@ -184,8 +191,9 @@ export async function POST(request: Request) {
     await waitAtLeast(startedAt);
     return NextResponse.json(
       {
-        error:
-          "The reset email could not be delivered. The mail server rejected it — check the MailerSend sandbox recipient limits, or contact the administrator.",
+        error: connectionProblem
+          ? "The reset email could not be delivered because the mail server could not be reached. Check the SMTP host, port, and credentials, then try again."
+          : "The reset email could not be delivered. The mail server rejected it — check the sender address and the provider limits, or contact the administrator.",
       },
       { status: 502 },
     );
