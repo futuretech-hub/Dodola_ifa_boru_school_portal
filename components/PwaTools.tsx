@@ -3,11 +3,6 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
-type InstallPromptEvent = Event & {
-  prompt: () => Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-};
-
 const ANDROID_APK_URL = "https://github.com/futuretech-hub/Dodola_ifa_boru_school_portal/releases/download/android-latest/dodola-ifa-boru-school-portal.apk";
 
 function isStandaloneApp() {
@@ -16,9 +11,6 @@ function isStandaloneApp() {
 }
 
 export function PwaTools() {
-  const [installEvent, setInstallEvent] = useState<InstallPromptEvent | null>(null);
-  const [installed, setInstalled] = useState(false);
-  const [dismissed, setDismissed] = useState(false);
   const [showLaunch, setShowLaunch] = useState(false);
   const [nativeApp, setNativeApp] = useState(false);
   const [androidDismissed, setAndroidDismissed] = useState(false);
@@ -45,26 +37,13 @@ export function PwaTools() {
     if ("serviceWorker" in navigator) {
       void navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).then((registration) => registration.update());
     }
-    const onInstallAvailable = (event: Event) => { event.preventDefault(); setInstallEvent(event as InstallPromptEvent); };
-    const onInstalled = () => { setInstalled(true); setInstallEvent(null); };
     const requestSync = () => window.dispatchEvent(new CustomEvent("dodola-offline-sync"));
-    window.addEventListener("beforeinstallprompt", onInstallAvailable);
-    window.addEventListener("appinstalled", onInstalled);
     const onOnline = () => requestSync();
     window.addEventListener("online", onOnline);
     return () => {
-      window.removeEventListener("beforeinstallprompt", onInstallAvailable);
-      window.removeEventListener("appinstalled", onInstalled);
       window.removeEventListener("online", onOnline);
     };
   }, []);
-
-  const install = async () => {
-    if (!installEvent) return;
-    await installEvent.prompt();
-    const choice = await installEvent.userChoice;
-    if (choice.outcome === "accepted") setInstallEvent(null);
-  };
 
   return <>
     {showLaunch && (
@@ -80,12 +59,6 @@ export function PwaTools() {
         <div className="pwa-launch-waves" aria-hidden="true"><span /><span /><span /></div>
       </div>
     )}
-    {!installEvent || installed || dismissed ? null : <aside className="pwa-install-suggestion" aria-label="Install school portal">
-      <button className="pwa-install-dismiss" type="button" aria-label="Dismiss install suggestion" onClick={() => setDismissed(true)}>×</button>
-      <div className="pwa-install-suggestion-icon" aria-hidden="true">⌂</div>
-      <div className="pwa-install-suggestion-copy"><strong>Use the portal like an app</strong><span>Install for fast startup and automatic updates.</span></div>
-      <button className="pwa-install-button" type="button" onClick={() => void install()}>Install app</button>
-    </aside>}
     {!nativeApp && !androidDismissed && <aside className="android-app-suggestion" aria-label="Get the Android app">
       <button className="android-app-dismiss" type="button" aria-label="Dismiss Android app suggestion" onClick={() => setAndroidDismissed(true)}>×</button>
       <div className="android-app-icon" aria-hidden="true">▣</div>
