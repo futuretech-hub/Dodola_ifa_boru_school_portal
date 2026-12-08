@@ -268,7 +268,9 @@ export default function Home() {
         const message = error.message.toLowerCase();
         setErrorMessage(
           message.includes("invalid login credentials")
-            ? "The name or password is incorrect. Check both and try again."
+            ? fullName.includes("@")
+              ? "The email address or password is incorrect. Homeroom approval does not change login credentials, and SMTP only affects password-recovery emails. Check the exact email and password used during registration."
+              : "New student accounts sign in with the real email entered during registration, not the student name. Enter that email and password. Older legacy accounts may still use name-based login."
             : error.message,
         );
       } else {
