@@ -146,20 +146,29 @@ is ever exposed, revoke that one password at
 `https://myaccount.google.com/apppasswords` — do not change your Google password,
 and do not disable 2-Step Verification.
 
-### Known issue: App Passwords from `myaccount.google.com`
+### Gmail must be configured in two places
 
-Do not use the **App Password** generated at `myaccount.google.com/apppasswords`
-for this project. In testing it produced `ECONNECTION Connection closed
-unexpectedly` / `535` on `smtp.gmail.com:587`, because that credential is scoped to
-a Google account and not always to SMTP for a personal Gmail. Use one of:
+A Gmail setup that delivers Supabase's own mail does **not** make password recovery
+work by itself. The two paths are independent:
 
-- **Google Workspace:** Admin console → Apps → Google Workspace → Gmail → End User
-  Access → **Allow per-user outbound gateways**, then create the App Password for
-  that Workspace user. Workspace SMTP relay is `smtp-relay.gmail.com` with port 587.
-- **Personal Gmail:** use an SMTP-capable relay (Brevo, MailerSend, or a school
-  domain) instead, or send through the Gmail API with OAuth.
+| Path | Configured in | Carries |
+| --- | --- | --- |
+| Supabase Auth SMTP | Supabase Dashboard → Authentication → Emails → SMTP Settings | Supabase's own messages: invites, confirmations, email changes |
+| Application SMTP | Vercel environment variables (`SMTP_*`) | The password-reset OTP codes this project sends itself |
 
-Port 25 is blocked on Vercel; 465 and 587 are open.
+If only the Supabase side is configured, the reset route answers "Password recovery
+is not configured on this deployment" while Supabase's mail keeps working normally.
+Copy the same values into Vercel and redeploy.
+
+Because Gmail already delivers Supabase's mail from the project's servers, the same
+credential normally works from Vercel too: port 25 is blocked there, but **465 and
+587 are open**.
+
+If the credential is rejected with `535` or `ECONNECTION Connection closed
+unexpectedly`, use a Google Workspace account with per-user outbound gateways
+enabled, or an SMTP relay such as Brevo or MailerSend on a school domain.
+
+### Gmail limits
 
 ### Gmail limits
 
