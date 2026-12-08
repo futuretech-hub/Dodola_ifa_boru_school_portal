@@ -198,6 +198,24 @@ a {
   z-index: 1;
 }
 
+/*
+  The wave height comes from DecorativeWaves.module.css, which sizes itself with
+  `vw` and a separate portrait override. Rotating a phone therefore changed the
+  wave height. This fixes the height for the hero only, so portrait and landscape
+  share one value and the waves no longer jump on rotation.
+
+  `height` goes on the wrapper because the component's own `.svg` lives in a CSS
+  module, and CSS modules win the specificity battle against a plain class.
+*/
+.hero-waves {
+  height: clamp(88px, 9vh, 128px);
+}
+
+/* Keep the painted band identical to the wrapper on every aspect ratio. */
+.hero-waves > svg {
+  height: 100%;
+}
+
 .auth-panel {
   display: flex;
   min-width: 0;
