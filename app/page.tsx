@@ -199,7 +199,14 @@ export default function Home() {
     setIsResetting(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
     setIsResetting(false);
-    if (error) { setErrorMessage("We could not send a reset code. Check the email address and try again."); return; }
+    if (error) {
+      const detail = error.message.toLowerCase();
+      const configurationProblem = detail.includes("smtp") || detail.includes("email") || detail.includes("unexpected") || detail.includes("server");
+      setErrorMessage(configurationProblem
+        ? "Supabase could not deliver the reset code. Check that Custom SMTP is saved, the MailerSend test-domain sender matches the Sender email, and the SMTP user/password are correct. Supabase says: " + error.message
+        : `Supabase could not send the reset code: ${error.message}`);
+      return;
+    }
     setRecoveryEmail(email);
     setRecoveryStage("verify");
     setStatusMessage("A six-digit reset code was sent. Check your email and enter it below.");
@@ -469,7 +476,11 @@ export default function Home() {
             )}
 
             {isLogin && (
-              <button className="forgot-button" type="button" onClick={() => { setRecoveryStage("request"); setErrorMessage(""); setStatusMessage(""); }}>
+              <button className="forgot-button" type="button" onClick={() => {
+                const identifier = String((document.getElementById("full-name") as HTMLInputElement | null)?.value ?? "").trim().toLowerCase();
+                setRecoveryEmail(identifier.includes("@") ? identifier : "");
+                setRecoveryStage("request"); setErrorMessage(""); setStatusMessage("");
+              }}>
                 Forgot password?
               </button>
             )}
@@ -495,7 +506,7 @@ export default function Home() {
               {recoveryStage === "request" && (
                 <form onSubmit={sendRecoveryCode} className="recovery-form">
                   <p>Enter the real email address connected to your student account. We will send a six-digit OTP.</p>
-                  <FieldShell><span className="field-icon" aria-hidden="true">@</span><label className="sr-only" htmlFor="recovery-email">Email address</label><input id="recovery-email" name="recovery-email" type="email" placeholder="Email address" autoComplete="email" required /></FieldShell>
+                  <FieldShell><span className="field-icon" aria-hidden="true">@</span><label className="sr-only" htmlFor="recovery-email">Email address</label><input id="recovery-email" name="recovery-email" type="email" placeholder="Email address" autoComplete="email" value={recoveryEmail} onChange={(event) => setRecoveryEmail(event.target.value.toLowerCase())} required /></FieldShell>
                   <button className="primary-button" type="submit" disabled={isResetting}>{isResetting ? "Sending…" : "Send OTP"}</button>
                 </form>
               )}
