@@ -1,14 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { DecorativeWaves } from "@/components/DecorativeWaves";
 import { studentAuthEmail, supabase } from "@/lib/supabase";
 import { describeQueryError } from "@/lib/query-errors";
 import { EyeIcon, FieldShell, LockIcon, UserIcon } from "@/components/auth-fields";
+import { OtpInput } from "@/components/OtpInput";
 
-type Mode = "login" | "register";
+type Mode = "login" | "register" | "forgot";
+type RecoveryStage = "request" | "verify" | "reset";
 
 const MIN_PASSWORD_LENGTH = 6;
 
@@ -129,22 +131,46 @@ function SelectField({ label, name, options }: SelectFieldProps) {
 
 export default function Home() {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("login");
+  // /reset-password redirects here with ?recovery=start so an old bookmark opens
+  // the recovery view. Read once during render to keep server and client markup
+  // identical, and no effect needs to set state after mount.
+  // /reset-password redirects here with ?recovery=start so an old bookmark opens
+  // the recovery view. useSyncExternalStore reports false on the server and true
+  // after hydration, which keeps the markup identical instead of mismatching.
+  const recoveryDeepLink = useSyncExternalStore(
+    () => () => {},
+    () => new URLSearchParams(window.location.search).get("recovery") === "start",
+    () => false,
+  );
+  // Null means "the visitor has not picked a view yet", so a deep link can open
+  // recovery without fighting an explicit click.
+  const [chosenMode, setChosenMode] = useState<Mode | null>(null);
+  const mode: Mode = chosenMode ?? (recoveryDeepLink ? "forgot" : "login");
+  const setMode = setChosenMode;
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [recoveryStage, setRecoveryStage] = useState<RecoveryStage>("request");
+  const [recoveryName, setRecoveryName] = useState("");
+  const [recoveryEmail, setRecoveryEmail] = useState("");
+  const [recoveryOtp, setRecoveryOtp] = useState("");
+  const [recoveryPassword, setRecoveryPassword] = useState("");
+  const [recoveryConfirmPassword, setRecoveryConfirmPassword] = useState("");
+  const [recoveryCooldown, setRecoveryCooldown] = useState(0);
+  const [isRecovering, setIsRecovering] = useState(false);
+  const [recoveryError, setRecoveryError] = useState("");
+  const [recoveryNotice, setRecoveryNotice] = useState("");
 
-  // The recovery page redirects here with ?reset=success. The flag is read during
-  // render (not from an effect) so the message is part of the first paint, and the
-  // query string is cleared once so a refresh does not show it again.
-  const [resetJustCompleted] = useState(
-    () =>
-      typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("reset") === "success",
-  );
+  useEffect(() => {
+    if (recoveryCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setRecoveryCooldown((current) => (current <= 1 ? 0 : current - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [recoveryCooldown]);
 
   const switchMode = (nextMode: Mode) => {
     setMode(nextMode);
@@ -153,6 +179,115 @@ export default function Home() {
     setErrorMessage("");
     setShowPassword(false);
     setShowConfirmPassword(false);
+    if (nextMode !== "forgot") {
+      setRecoveryStage("request");
+      setRecoveryOtp("");
+      setRecoveryPassword("");
+      setRecoveryConfirmPassword("");
+      setRecoveryError("");
+      setRecoveryNotice("");
+    }
+  };
+
+  const startRecovery = () => {
+    const typed = (document.getElementById("full-name") as HTMLInputElement | null)?.value ?? "";
+    switchMode("forgot");
+    setRecoveryName(typed.trim());
+  };
+
+  const requestRecoveryCode = async (name: string, address: string) => {
+    setRecoveryError("");
+    setRecoveryNotice("");
+    if (name.trim().length < 3) {
+      setRecoveryError("Enter the full name used during registration.");
+      return;
+    }
+    if (!address || !address.includes("@")) {
+      setRecoveryError("Enter the recovery email saved on the account.");
+      return;
+    }
+    setIsRecovering(true);
+    const response = await fetch("/api/auth/recovery/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fullName: name.trim(), email: address.trim().toLowerCase() }),
+    });
+    const result = await response.json().catch(() => ({}));
+    setIsRecovering(false);
+    if (!response.ok) {
+      setRecoveryError(result.error ?? "The reset code could not be sent. Try again in a minute.");
+      if (response.status === 429) setRecoveryCooldown(60);
+      return;
+    }
+    setRecoveryName(name.trim());
+    setRecoveryEmail(address.trim().toLowerCase());
+    setRecoveryStage("verify");
+    setRecoveryCooldown(60);
+    setRecoveryOtp("");
+    setRecoveryNotice("A six-digit code was sent. Check your email and enter it below.");
+  };
+
+  const submitRecoveryRequest = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    await requestRecoveryCode(recoveryName, recoveryEmail);
+  };
+
+  const submitRecoveryCode = async (code: string) => {
+    setRecoveryError("");
+    setRecoveryNotice("");
+    if (!/^\d{6}$/.test(code)) {
+      setRecoveryError("Enter the six-digit code from your email.");
+      return;
+    }
+    setIsRecovering(true);
+    const response = await fetch("/api/auth/recovery/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fullName: recoveryName, email: recoveryEmail, code }),
+    });
+    const result = await response.json().catch(() => ({}));
+    setIsRecovering(false);
+    if (!response.ok) {
+      setRecoveryError(result.error ?? "That code is invalid or expired. Request a new code and try again.");
+      return;
+    }
+    setRecoveryStage("reset");
+    setRecoveryNotice("Code verified. Choose a new password.");
+  };
+
+  const submitRecoveryPassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setRecoveryError("");
+    setRecoveryNotice("");
+    if (recoveryPassword.length < 8) {
+      setRecoveryError("Use a password with at least 8 characters.");
+      return;
+    }
+    if (!/[a-z]/i.test(recoveryPassword) || !/\d/.test(recoveryPassword)) {
+      setRecoveryError("Use at least one letter and one number in your password.");
+      return;
+    }
+    if (recoveryPassword !== recoveryConfirmPassword) {
+      setRecoveryError("Passwords do not match.");
+      return;
+    }
+    setIsRecovering(true);
+    const response = await fetch("/api/auth/recovery/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: recoveryPassword }),
+    });
+    const result = await response.json().catch(() => ({}));
+    setIsRecovering(false);
+    if (!response.ok) {
+      setRecoveryError(result.error ?? "The password could not be saved. Request a new code and try again.");
+      if (response.status === 401) setRecoveryStage("request");
+      return;
+    }
+    switchMode("login");
+    setRecoveryName("");
+    setRecoveryEmail("");
+    setStatusMessage("Password reset successfully. Sign in with your full name and the new password.");
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -263,6 +398,19 @@ export default function Home() {
   };
 
   const isLogin = mode === "login";
+  const isForgot = mode === "forgot";
+  const recoveryHeading =
+    recoveryStage === "request"
+      ? "Recover your password"
+      : recoveryStage === "verify"
+        ? "Enter your email code"
+        : "Choose a new password";
+  const recoveryIntro =
+    recoveryStage === "request"
+      ? "Confirm your full name and recovery email. We send a six-digit code to that address."
+      : recoveryStage === "verify"
+        ? "The code expires after ten minutes and works once."
+        : "Pick a password you have not used before.";
 
   return (
     <main className="portal-landing">
@@ -280,15 +428,18 @@ export default function Home() {
 
         <div className="auth-panel">
           <div className="auth-heading">
-            <p className="panel-kicker">School portal</p>
-            <h2>{isLogin ? "Welcome back" : "Create your account"}</h2>
+            <p className="panel-kicker">{isForgot ? "Password recovery" : "School portal"}</p>
+            <h2>{isForgot ? recoveryHeading : isLogin ? "Welcome back" : "Create your account"}</h2>
             <p>
-              {isLogin
-                ? "Log in with your full name and password to continue."
-                : "Register with your full name and add a recovery email now or later."}
+              {isForgot
+                ? recoveryIntro
+                : isLogin
+                  ? "Log in with your full name and password to continue."
+                  : "Register with your full name and add a recovery email now or later."}
             </p>
           </div>
 
+          {!isForgot && (
           <form className="auth-form" onSubmit={handleSubmit}>
             {mode === "register" && (
               <div className="form-row">
@@ -393,7 +544,7 @@ export default function Home() {
             )}
 
             {isLogin && (
-              <button className="forgot-button" type="button" onClick={() => router.push("/forgot-password")}>
+              <button className="forgot-button" type="button" onClick={startRecovery}>
                 Forgot password?
               </button>
             )}
@@ -403,22 +554,144 @@ export default function Home() {
               <span>{isLogin ? "Log In" : "Register"}</span>
             </button>
 
-            {(submitted || errorMessage || statusMessage || (isLogin && resetJustCompleted)) && (
+            {(submitted || errorMessage || statusMessage) && (
               <p className="form-status" role={errorMessage ? "alert" : "status"}>
-                {errorMessage
-                  || statusMessage
-                  || (isLogin
-                    ? "Password reset successfully. Sign in with your full name and the new password."
-                    : "")}
+                {errorMessage || statusMessage}
               </p>
             )}
           </form>
+          )}
 
+          {isForgot && (
+            <>
+              {recoveryStage === "request" && (
+                <form className="auth-form" onSubmit={submitRecoveryRequest}>
+                  <FieldShell>
+                    <UserIcon />
+                    <label className="sr-only" htmlFor="recovery-name">Full name</label>
+                    <input
+                      id="recovery-name"
+                      type="text"
+                      placeholder="Full name"
+                      autoComplete="name"
+                      value={recoveryName}
+                      onChange={(event) => setRecoveryName(event.target.value)}
+                      required
+                    />
+                  </FieldShell>
+                  <FieldShell>
+                    <span className="field-icon" aria-hidden="true">@</span>
+                    <label className="sr-only" htmlFor="recovery-email">Recovery email</label>
+                    <input
+                      id="recovery-email"
+                      type="email"
+                      placeholder="Recovery email"
+                      autoComplete="email"
+                      value={recoveryEmail}
+                      onChange={(event) => setRecoveryEmail(event.target.value.toLowerCase())}
+                      required
+                    />
+                  </FieldShell>
+                  <button className="primary-button" type="submit" disabled={isRecovering}>
+                    <span>{isRecovering ? "Sending…" : "Send code"}</span>
+                  </button>
+                </form>
+              )}
+
+              {recoveryStage === "verify" && (
+                <form
+                  className="auth-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void submitRecoveryCode(recoveryOtp);
+                  }}
+                >
+                  <OtpInput
+                    value={recoveryOtp}
+                    onChange={setRecoveryOtp}
+                    onComplete={(code) => { if (!isRecovering) void submitRecoveryCode(code); }}
+                    disabled={isRecovering}
+                    autoFocus
+                  />
+                  <button className="primary-button" type="submit" disabled={isRecovering}>
+                    <span>{isRecovering ? "Verifying…" : "Verify code"}</span>
+                  </button>
+                  <div className="recovery-actions">
+                    <button
+                      className="forgot-button"
+                      type="button"
+                      disabled={isRecovering || recoveryCooldown > 0}
+                      onClick={() => { void requestRecoveryCode(recoveryName, recoveryEmail); }}
+                    >
+                      {recoveryCooldown > 0 ? `Resend code in ${recoveryCooldown}s` : "Resend code"}
+                    </button>
+                    <button
+                      className="forgot-button"
+                      type="button"
+                      onClick={() => {
+                        setRecoveryStage("request");
+                        setRecoveryOtp("");
+                        setRecoveryError("");
+                        setRecoveryNotice("");
+                      }}
+                    >
+                      Use a different email
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {recoveryStage === "reset" && (
+                <form className="auth-form" onSubmit={submitRecoveryPassword}>
+                  <FieldShell>
+                    <LockIcon />
+                    <label className="sr-only" htmlFor="recovery-password">New password</label>
+                    <input
+                      id="recovery-password"
+                      type="password"
+                      placeholder="New password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      value={recoveryPassword}
+                      onChange={(event) => setRecoveryPassword(event.target.value)}
+                      required
+                    />
+                  </FieldShell>
+                  <FieldShell>
+                    <LockIcon />
+                    <label className="sr-only" htmlFor="recovery-confirm-password">Confirm new password</label>
+                    <input
+                      id="recovery-confirm-password"
+                      type="password"
+                      placeholder="Confirm new password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      value={recoveryConfirmPassword}
+                      onChange={(event) => setRecoveryConfirmPassword(event.target.value)}
+                      required
+                    />
+                  </FieldShell>
+                  <button className="primary-button" type="submit" disabled={isRecovering}>
+                    <span>{isRecovering ? "Saving…" : "Reset password"}</span>
+                  </button>
+                </form>
+              )}
+
+              {(recoveryError || recoveryNotice) && (
+                <p className="form-status" role={recoveryError ? "alert" : "status"}>
+                  {recoveryError || recoveryNotice}
+                </p>
+              )}
+            </>
+          )}
+
+          {!isForgot && (
           <div className="auth-divider" aria-hidden="true">
             <span />
             <b>or</b>
             <span />
           </div>
+          )}
 
           {isLogin ? (
             <button className="secondary-button" type="button" onClick={() => switchMode("register")}>
