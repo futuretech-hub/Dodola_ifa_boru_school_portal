@@ -13,6 +13,7 @@
     "lint": "eslint",
     "test:recovery": "node --experimental-strip-types scripts/test-recovery.mjs",
     "check:smtp": "node --env-file=.env.local scripts/check-smtp.mjs",
+    "gen:secrets": "node scripts/gen-secrets.mjs",
     "typecheck": "tsc --noEmit",
     "cap:sync": "npx cap sync android",
     "cap:open": "npx cap open android",

@@ -72,6 +72,44 @@ node --env-file=.env.local scripts/check-smtp.mjs
 node --env-file=.env.local scripts/check-smtp.mjs your.address@example.com
 ```
 
+## Choosing a mail provider
+
+The mail relay is configured entirely through environment variables, so switching
+providers never requires a code change. What each option costs you:
+
+| Provider | Free volume | Recipients | Domain needed | Phone needed |
+| --- | --- | --- | --- | --- |
+| Supabase built-in | 2 emails/hour | **organization team members only** | no | no |
+| MailerSend sandbox | 100/month | **2 unique addresses** | no | no |
+| **Gmail SMTP** | 500 recipients/day | anyone | **no** | no (needs 2-Step Verification) |
+| Brevo | 300/day | anyone | no (single sender) | **yes** |
+| SMTP2GO | 1,000/month, 200/day | anyone | no (single sender) | **yes**, and Gmail signups are refused |
+| MailerSend / Brevo + own domain | 500–9,000/month | anyone | yes | no |
+
+No free relay offers all three of: no domain, no phone, and arbitrary recipients.
+Pick which one to give up.
+
+### Gmail SMTP — the option that needs no domain and no new phone
+
+Gmail App Passwords require 2-Step Verification on the Google account, which most
+accounts already have.
+
+1. Google Account → Security → confirm **2-Step Verification** is on.
+2. Open `https://myaccount.google.com/apppasswords`, name it "School Portal".
+3. Copy the 16-character password and paste it without spaces.
+
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=yourname@gmail.com
+SMTP_PASSWORD=the16characterapppassword
+SMTP_FROM=yourname@gmail.com
+```
+
+`SMTP_FROM` must be that exact address: Gmail rewrites the From header for any
+other address. Limits are 500 recipients per rolling 24 hours; exceeding them
+blocks all sending from that mailbox for up to 24 hours.
+
 ## MailerSend sandbox limits
 
 MailerSend trial/test domains work without a custom domain or payment card:
