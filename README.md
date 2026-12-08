@@ -110,3 +110,11 @@ Pushes to `main` create Vercel Production Deployments. Keep the active Vercel pr
 `futuretech-hub/Dodola_ifa_boru_school_portal`
 
 Use the Vercel project settings to configure the public Supabase variables and the production domain. A new deployment is required after changing `NEXT_PUBLIC_*` values.
+
+## Real student email and password recovery
+
+New student registration uses the real email entered by the student; fake `.local` Auth addresses are no longer generated for new accounts. The Student profile page reads the canonical Supabase Auth email and lets an authenticated student request an email change. Supabase sends a verification message to the new address before it should be used for recovery. Existing legacy accounts can replace their old fake address from Student profile.
+
+The landing page's **Forgot password?** flow asks for the real email, sends a six-digit OTP, verifies it with Supabase Auth, and lets the student choose a new password of at least six characters. The public fallback route is `/reset-password` for recovery-link sessions. Detailed dashboard configuration, redirect URLs, email-template instructions, and free SMTP setup are in [`docs/REAL_EMAIL_SETUP.md`](docs/REAL_EMAIL_SETUP.md).
+
+Brevo is the recommended free SMTP starting point for a small deployment. Create and verify the sender/domain at Brevo, then enter the SMTP credentials only in Supabase Dashboard → Authentication → SMTP Settings. Never commit SMTP credentials to this repository, `.env.local`, Vercel frontend variables, or GitHub Actions.

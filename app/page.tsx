@@ -4,10 +4,11 @@ import Image from "next/image";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DecorativeWaves } from "@/components/DecorativeWaves";
-import { studentAuthEmail, supabase } from "@/lib/supabase";
+import { authEmailForIdentifier, supabase } from "@/lib/supabase";
 import { describeQueryError } from "@/lib/query-errors";
 
 type Mode = "login" | "register";
+type RecoveryStage = "closed" | "request" | "verify" | "reset";
 
 const MIN_PASSWORD_LENGTH = 6;
 
@@ -174,6 +175,11 @@ export default function Home() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
+  const [recoveryStage, setRecoveryStage] = useState<RecoveryStage>("closed");
+  const [recoveryEmail, setRecoveryEmail] = useState("");
+  const [recoveryOtp, setRecoveryOtp] = useState("");
+  const [recoveryPassword, setRecoveryPassword] = useState("");
+  const [recoveryConfirmPassword, setRecoveryConfirmPassword] = useState("");
 
   const switchMode = (nextMode: Mode) => {
     setMode(nextMode);
@@ -184,13 +190,46 @@ export default function Home() {
     setShowConfirmPassword(false);
   };
 
-  const handlePasswordReset = async () => {
-    const fullName = String((document.getElementById("full-name") as HTMLInputElement | null)?.value ?? "").trim();
-    if (!fullName) { setErrorMessage("Enter your full name first, then choose Forgot password."); return; }
-    setErrorMessage(""); setStatusMessage(""); setIsResetting(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(studentAuthEmail(fullName), { redirectTo: window.location.origin });
-    setStatusMessage(error ? "We could not send a reset link. Check your name and try again." : "If an account matches that name, a password reset link has been sent.");
+  const sendRecoveryCode = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setErrorMessage(""); setStatusMessage("");
+    const formData = new FormData(event.currentTarget);
+    const email = String(formData.get("recovery-email") ?? "").trim().toLowerCase();
+    if (!email || !email.includes("@")) { setErrorMessage("Enter the real email address saved in your student profile."); return; }
+    setIsResetting(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
     setIsResetting(false);
+    if (error) { setErrorMessage("We could not send a reset code. Check the email address and try again."); return; }
+    setRecoveryEmail(email);
+    setRecoveryStage("verify");
+    setStatusMessage("A six-digit reset code was sent. Check your email and enter it below.");
+  };
+
+  const verifyRecoveryCode = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setErrorMessage(""); setStatusMessage("");
+    if (!/^\d{6}$/.test(recoveryOtp)) { setErrorMessage("Enter the six-digit code from your email."); return; }
+    setIsResetting(true);
+    const { error } = await supabase.auth.verifyOtp({ email: recoveryEmail, token: recoveryOtp, type: "recovery" });
+    setIsResetting(false);
+    if (error) { setErrorMessage("That code is invalid or expired. Request a new code and try again."); return; }
+    setRecoveryStage("reset");
+    setStatusMessage("Code verified. Choose a new password.");
+  };
+
+  const finishPasswordReset = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setErrorMessage(""); setStatusMessage("");
+    if (recoveryPassword.length < MIN_PASSWORD_LENGTH) { setErrorMessage(`Use a password with at least ${MIN_PASSWORD_LENGTH} characters.`); return; }
+    if (recoveryPassword !== recoveryConfirmPassword) { setErrorMessage("Passwords do not match."); return; }
+    setIsResetting(true);
+    const { error } = await supabase.auth.updateUser({ password: recoveryPassword });
+    setIsResetting(false);
+    if (error) { setErrorMessage(error.message); return; }
+    await supabase.auth.signOut();
+    setRecoveryStage("closed");
+    setRecoveryOtp(""); setRecoveryPassword(""); setRecoveryConfirmPassword("");
+    setStatusMessage("Password reset successfully. You can now sign in with your new password.");
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -201,6 +240,7 @@ export default function Home() {
 
     const formData = new FormData(event.currentTarget);
     const fullName = String(formData.get("full-name") ?? "").trim();
+    const email = String(formData.get("email") ?? "").trim().toLowerCase();
     const password = String(formData.get("password") ?? "");
 
     if (!fullName || fullName.length < 3) { setErrorMessage("Enter your full name (at least 3 characters)."); setIsSubmitting(false); return; }
@@ -213,7 +253,7 @@ export default function Home() {
 
     if (isLogin) {
       const { data: signInData, error } = await supabase.auth.signInWithPassword({
-        email: studentAuthEmail(fullName),
+        email: authEmailForIdentifier(fullName),
         password,
       });
 
@@ -254,8 +294,10 @@ export default function Home() {
       return;
     }
 
+    if (!email || !email.includes("@")) { setErrorMessage("Enter a valid email address so the school can verify your account and send password recovery codes."); setIsSubmitting(false); return; }
+
     const { data, error: signUpError } = await supabase.auth.signUp({
-      email: studentAuthEmail(fullName),
+      email,
       password,
       options: { data: { full_name: fullName } },
     });
@@ -355,10 +397,18 @@ export default function Home() {
               </div>
             )}
 
+            {mode === "register" && (
+              <FieldShell>
+                <span className="field-icon" aria-hidden="true">@</span>
+                <label className="sr-only" htmlFor="email">Email address</label>
+                <input id="email" name="email" type="email" placeholder="Real email address" autoComplete="email" required />
+              </FieldShell>
+            )}
+
             {isLogin && (
               <>
                 <label className="sr-only" htmlFor="full-name">
-                  Full Name
+                  Email address
                 </label>
                 <FieldShell>
                   <UserIcon />
@@ -366,8 +416,8 @@ export default function Home() {
                     id="full-name"
                     name="full-name"
                     type="text"
-                    placeholder="Full Name"
-                    autoComplete="name"
+                    placeholder="Email address"
+                    autoComplete="email"
                     required
                   />
                 </FieldShell>
@@ -419,8 +469,8 @@ export default function Home() {
             )}
 
             {isLogin && (
-              <button className="forgot-button" type="button" onClick={() => void handlePasswordReset()} disabled={isResetting}>
-                {isResetting ? "Sending reset link…" : "Forgot password?"}
+              <button className="forgot-button" type="button" onClick={() => { setRecoveryStage("request"); setErrorMessage(""); setStatusMessage(""); }}>
+                Forgot password?
               </button>
             )}
 
@@ -435,6 +485,36 @@ export default function Home() {
               </p>
             )}
           </form>
+
+          {isLogin && recoveryStage !== "closed" && (
+            <div className="recovery-panel" aria-label="Password recovery">
+              <div className="recovery-heading">
+                <strong>{recoveryStage === "request" ? "Recover your password" : recoveryStage === "verify" ? "Enter your email code" : "Choose a new password"}</strong>
+                <button type="button" className="forgot-button" onClick={() => setRecoveryStage("closed")}>Close</button>
+              </div>
+              {recoveryStage === "request" && (
+                <form onSubmit={sendRecoveryCode} className="recovery-form">
+                  <p>Enter the real email address connected to your student account. We will send a six-digit OTP.</p>
+                  <FieldShell><span className="field-icon" aria-hidden="true">@</span><label className="sr-only" htmlFor="recovery-email">Email address</label><input id="recovery-email" name="recovery-email" type="email" placeholder="Email address" autoComplete="email" required /></FieldShell>
+                  <button className="primary-button" type="submit" disabled={isResetting}>{isResetting ? "Sending…" : "Send OTP"}</button>
+                </form>
+              )}
+              {recoveryStage === "verify" && (
+                <form onSubmit={verifyRecoveryCode} className="recovery-form">
+                  <p>We sent a code to <strong>{recoveryEmail}</strong>.</p>
+                  <FieldShell><label className="sr-only" htmlFor="recovery-otp">Six-digit code</label><input id="recovery-otp" inputMode="numeric" maxLength={6} value={recoveryOtp} onChange={(event) => setRecoveryOtp(event.target.value.replace(/\D/g, ""))} placeholder="Six-digit OTP" required /></FieldShell>
+                  <button className="primary-button" type="submit" disabled={isResetting}>{isResetting ? "Verifying…" : "Verify code"}</button>
+                </form>
+              )}
+              {recoveryStage === "reset" && (
+                <form onSubmit={finishPasswordReset} className="recovery-form">
+                  <FieldShell><LockIcon /><label className="sr-only" htmlFor="recovery-password">New password</label><input id="recovery-password" type="password" value={recoveryPassword} onChange={(event) => setRecoveryPassword(event.target.value)} placeholder="New password" minLength={MIN_PASSWORD_LENGTH} required /></FieldShell>
+                  <FieldShell><LockIcon /><label className="sr-only" htmlFor="recovery-confirm-password">Confirm password</label><input id="recovery-confirm-password" type="password" value={recoveryConfirmPassword} onChange={(event) => setRecoveryConfirmPassword(event.target.value)} placeholder="Confirm new password" minLength={MIN_PASSWORD_LENGTH} required /></FieldShell>
+                  <button className="primary-button" type="submit" disabled={isResetting}>{isResetting ? "Saving…" : "Reset password"}</button>
+                </form>
+              )}
+            </div>
+          )}
 
           <div className="auth-divider" aria-hidden="true">
             <span />

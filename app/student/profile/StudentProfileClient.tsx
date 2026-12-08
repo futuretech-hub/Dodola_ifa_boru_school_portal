@@ -9,6 +9,8 @@ export default function StudentProfilePage() {
   const router = useRouter();
   const [userId, setUserId] = useState("");
   const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [originalEmail, setOriginalEmail] = useState("");
   const [gender, setGender] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [phone, setPhone] = useState("");
@@ -26,6 +28,8 @@ export default function StudentProfilePage() {
       }
 
       setUserId(userData.user.id);
+      setEmail(userData.user.email ?? "");
+      setOriginalEmail(userData.user.email ?? "");
       const [profileResult, studentProfileResult] = await Promise.all([
         supabase.from("profiles").select("full_name").eq("id", userData.user.id).single(),
         supabase.from("student_profiles").select("gender, date_of_birth, phone, emergency_contact_name, emergency_contact_phone").eq("id", userData.user.id).maybeSingle(),
@@ -51,6 +55,21 @@ export default function StudentProfilePage() {
     setMessage("");
     setErrorMessage("");
 
+    if (!email.trim() || !email.includes("@")) {
+      setErrorMessage("Enter a valid email address. It is used for password recovery.");
+      return;
+    }
+
+    if (email.trim().toLowerCase() !== originalEmail.trim().toLowerCase()) {
+      const { error: emailError } = await supabase.auth.updateUser({ email: email.trim().toLowerCase() });
+      if (emailError) {
+        setErrorMessage(`We could not update your email: ${emailError.message}`);
+        return;
+      }
+      setOriginalEmail(email.trim().toLowerCase());
+      setMessage("A verification email was sent to your new address. Confirm it before using password recovery.");
+    }
+
     const { error } = await supabase.from("student_profiles").upsert({
       id: userId,
       gender: gender || null,
@@ -67,7 +86,7 @@ export default function StudentProfilePage() {
       return;
     }
 
-    setMessage("Your profile has been saved.");
+    if (email.trim().toLowerCase() === originalEmail.trim().toLowerCase()) setMessage("Your profile has been saved.");
   };
 
   return (
@@ -81,6 +100,11 @@ export default function StudentProfilePage() {
           <label>
             Full Name
             <input value={fullName} readOnly />
+          </label>
+          <label>
+            Email address
+            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
+            <small>Use an address you can access. Supabase sends a verification email when this address changes.</small>
           </label>
           <label>
             Gender
