@@ -128,6 +128,7 @@ after a fixed minimum delay, so it does not reveal whether an account exists.
 
 | Symptom | Cause |
 | --- | --- |
+| “The recovery service could not check the student profile. Verify the database migration and try again.” | This text belongs to the previous release. It appeared when `service_role` lacked `SELECT` on `student_profiles` because the project had RLS policies but no table grants. Fixed by `supabase/otp_recovery.sql` (section 1b). If you still see it, the deployment is running the old code — check that the PR is on `main` and redeployed. |
 | “If the full name and recovery email match…” and no email | The pair did not match exactly, the account is not `active`, or the address is not saved in `profiles.recovery_email`. |
 | “The reset email could not be delivered” | The relay rejected the message: sandbox recipient cap, wrong `SMTP_FROM` domain, or bad credentials. Check the MailerSend activity log. |
 | “Wait Ns before requesting another” | The 60-second resend cooldown. |

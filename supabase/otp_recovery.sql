@@ -25,6 +25,17 @@ where sp.id = p.id
 create index if not exists profiles_recovery_email_idx
   on public.profiles (lower(recovery_email));
 
+-- 1b. Table grants for the server role.
+--     The project had RLS-only grants applied but no table privileges for
+--     `service_role`, so the recovery API failed with "permission denied for
+--     table student_profiles" before it could match anything. PostgREST maps the
+--     service-role key to the `service_role` Postgres role, and that role needs
+--     explicit table grants.
+grant select on public.profiles to service_role;
+grant select on public.student_profiles to service_role;
+grant select on public.student_applications to service_role;
+grant select on public.teacher_assignments to service_role;
+
 -- 2. Challenge table.
 create table if not exists public.recovery_challenges (
   id uuid primary key default gen_random_uuid(),
