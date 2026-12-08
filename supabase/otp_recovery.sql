@@ -83,6 +83,19 @@ $$;
 
 revoke all on function public.purge_recovery_challenges() from anon, authenticated;
 
+-- 3b. Schedule the purge. Requires the pg_cron extension, available on hosted
+--     Supabase projects. Skip this block if pg_cron cannot be enabled.
+create extension if not exists pg_cron;
+
+select cron.unschedule('purge-recovery-challenges')
+where exists (select 1 from cron.job where jobname = 'purge-recovery-challenges');
+
+select cron.schedule(
+  'purge-recovery-challenges',
+  '30 2 * * *',
+  $$select public.purge_recovery_challenges()$$
+);
+
 -- 4. Accounts that were left with a real Auth address by the previous flow.
 --    Read this before healing anything: students must log in with a full name,
 --    which only works while the Auth email stays synthetic.

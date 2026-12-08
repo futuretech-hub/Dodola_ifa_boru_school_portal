@@ -28,12 +28,17 @@ where the browser stops.
 Run [`supabase/otp_recovery.sql`](../supabase/otp_recovery.sql) once, or apply the
 migration with the Supabase MCP tool. It adds `profiles.recovery_email`, the
 `recovery_challenges` table (RLS on, no policies, client grants revoked), and
-`purge_recovery_challenges()`. Schedule the purge daily with `pg_cron`:
+`purge_recovery_challenges()`. Schedule the purge daily with `pg_cron` (already applied to the production
+project as job `purge-recovery-challenges`, 02:30 daily):
 
 ```sql
+create extension if not exists pg_cron;
+
 select cron.schedule('purge-recovery-challenges', '30 2 * * *',
                      $$select public.purge_recovery_challenges()$$);
 ```
+
+Check it with `select jobid, jobname, schedule, active from cron.job;`.
 
 ## Environment variables
 
