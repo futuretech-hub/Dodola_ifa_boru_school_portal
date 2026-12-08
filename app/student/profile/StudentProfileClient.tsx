@@ -28,7 +28,7 @@ export default function StudentProfilePage() {
 
       setUserId(userData.user.id);
       const [profileResult, studentProfileResult] = await Promise.all([
-        supabase.from("profiles").select("full_name").eq("id", userData.user.id).single(),
+        supabase.from("profiles").select("full_name, recovery_email").eq("id", userData.user.id).single(),
         supabase.from("student_profiles").select("email, gender, date_of_birth, phone, emergency_contact_name, emergency_contact_phone").eq("id", userData.user.id).maybeSingle(),
       ]);
 
@@ -37,7 +37,7 @@ export default function StudentProfilePage() {
       const profile = profileResult.data;
       const studentProfile = studentProfileResult.data;
       setFullName(profile?.full_name ?? "");
-      setEmail(studentProfile?.email ?? "");
+      setEmail(profile?.recovery_email ?? studentProfile?.email ?? "");
       setGender(studentProfile?.gender ?? "");
       setDateOfBirth(studentProfile?.date_of_birth ?? "");
       setPhone(studentProfile?.phone ?? "");
@@ -58,18 +58,26 @@ export default function StudentProfilePage() {
       return;
     }
 
-    const { error } = await supabase.from("student_profiles").upsert({
-      id: userId,
-      email: email.trim().toLowerCase() || null,
-      gender: gender || null,
-      date_of_birth: dateOfBirth || null,
-      phone: phone || null,
-      emergency_contact_name: emergencyName || null,
-      emergency_contact_phone: emergencyPhone || null,
-      profile_completed: Boolean(dateOfBirth && phone && emergencyName && emergencyPhone),
-      updated_at: new Date().toISOString(),
-    });
+    const recoveryEmail = email.trim().toLowerCase() || null;
 
+    // profiles.recovery_email is the address the recovery API reads for every
+    // role; student_profiles.email is kept in step for existing reports.
+    const [studentProfileResult, recoveryEmailResult] = await Promise.all([
+      supabase.from("student_profiles").upsert({
+        id: userId,
+        email: recoveryEmail,
+        gender: gender || null,
+        date_of_birth: dateOfBirth || null,
+        phone: phone || null,
+        emergency_contact_name: emergencyName || null,
+        emergency_contact_phone: emergencyPhone || null,
+        profile_completed: Boolean(dateOfBirth && phone && emergencyName && emergencyPhone),
+        updated_at: new Date().toISOString(),
+      }),
+      supabase.from("profiles").update({ recovery_email: recoveryEmail }).eq("id", userId),
+    ]);
+
+    const error = firstQueryError([studentProfileResult, recoveryEmailResult]);
     if (error) {
       setErrorMessage(describeQueryError(error, "We could not save your profile."));
       return;

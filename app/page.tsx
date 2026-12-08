@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { DecorativeWaves } from "@/components/DecorativeWaves";
 import { studentAuthEmail, supabase } from "@/lib/supabase";
@@ -175,12 +175,32 @@ export default function Home() {
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
-  const [recoveryStage, setRecoveryStage] = useState<RecoveryStage>("closed");
+  const [recoveryStage, setRecoveryStage] = useState<RecoveryStage | null>(null);
+
+  // /reset-password redirects here with ?recovery=start so an old bookmark opens
+  // the recovery panel. Reading the URL through useSyncExternalStore keeps the
+  // server and client markup identical, and no effect sets state after mount.
+  const recoveryRequestedFromUrl = useSyncExternalStore(
+    () => () => {},
+    () => new URLSearchParams(window.location.search).get("recovery") === "start",
+    () => false,
+  );
+  const activeRecoveryStage: RecoveryStage =
+    recoveryStage ?? (recoveryRequestedFromUrl ? "request" : "closed");
   const [recoveryEmail, setRecoveryEmail] = useState("");
   const [recoveryName, setRecoveryName] = useState("");
   const [recoveryOtp, setRecoveryOtp] = useState("");
   const [recoveryPassword, setRecoveryPassword] = useState("");
   const [recoveryConfirmPassword, setRecoveryConfirmPassword] = useState("");
+  const [recoveryCooldown, setRecoveryCooldown] = useState(0);
+
+  useEffect(() => {
+    if (recoveryCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setRecoveryCooldown((current) => (current <= 1 ? 0 : current - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [recoveryCooldown]);
 
   const switchMode = (nextMode: Mode) => {
     setMode(nextMode);
@@ -193,10 +213,18 @@ export default function Home() {
 
   const sendRecoveryCode = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setErrorMessage(""); setStatusMessage("");
     const formData = new FormData(event.currentTarget);
     const fullName = String(formData.get("recovery-name") ?? "").trim();
     const email = String(formData.get("recovery-email") ?? "").trim().toLowerCase();
+    await requestRecoveryCode(fullName, email);
+  };
+
+  const resendRecoveryCode = async () => {
+    await requestRecoveryCode(recoveryName, recoveryEmail);
+  };
+
+  const requestRecoveryCode = async (fullName: string, email: string) => {
+    setErrorMessage(""); setStatusMessage("");
     if (fullName.length < 3) { setErrorMessage("Enter the full name used during registration."); return; }
     if (!email || !email.includes("@")) { setErrorMessage("Enter the real email address saved in the student profile."); return; }
     setIsResetting(true);
@@ -208,13 +236,16 @@ export default function Home() {
     const result = await response.json().catch(() => ({}));
     setIsResetting(false);
     if (!response.ok) {
-      setErrorMessage(result.error ?? "Supabase could not deliver the reset code. Check SMTP settings, the MailerSend sender, and the student profile email.");
+      setErrorMessage(result.error ?? "The reset code could not be sent. Try again in a minute.");
+      if (response.status === 429) setRecoveryCooldown(60);
       return;
     }
     setRecoveryName(fullName);
     setRecoveryEmail(email);
     setRecoveryStage("verify");
-    setStatusMessage("A six-digit reset code was sent. Check your email and enter it below.");
+    setRecoveryCooldown(60);
+    setRecoveryOtp("");
+    setStatusMessage("A six-digit code was sent. Check your email and enter it below.");
   };
 
   const verifyRecoveryCode = async (event: FormEvent<HTMLFormElement>) => {
@@ -222,9 +253,17 @@ export default function Home() {
     setErrorMessage(""); setStatusMessage("");
     if (!/^\d{6}$/.test(recoveryOtp)) { setErrorMessage("Enter the six-digit code from your email."); return; }
     setIsResetting(true);
-    const { error } = await supabase.auth.verifyOtp({ email: recoveryEmail, token: recoveryOtp, type: "recovery" });
+    const response = await fetch("/api/auth/recovery/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fullName: recoveryName, email: recoveryEmail, code: recoveryOtp }),
+    });
+    const result = await response.json().catch(() => ({}));
     setIsResetting(false);
-    if (error) { setErrorMessage("That code is invalid or expired. Request a new code and try again."); return; }
+    if (!response.ok) {
+      setErrorMessage(result.error ?? "That code is invalid or expired. Request a new code and try again.");
+      return;
+    }
     setRecoveryStage("reset");
     setStatusMessage("Code verified. Choose a new password.");
   };
@@ -232,21 +271,25 @@ export default function Home() {
   const finishPasswordReset = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setErrorMessage(""); setStatusMessage("");
-    if (recoveryPassword.length < MIN_PASSWORD_LENGTH) { setErrorMessage(`Use a password with at least ${MIN_PASSWORD_LENGTH} characters.`); return; }
+    if (recoveryPassword.length < 8) { setErrorMessage("Use a password with at least 8 characters."); return; }
+    if (!/[a-z]/i.test(recoveryPassword) || !/\d/.test(recoveryPassword)) { setErrorMessage("Use at least one letter and one number in your password."); return; }
     if (recoveryPassword !== recoveryConfirmPassword) { setErrorMessage("Passwords do not match."); return; }
     setIsResetting(true);
-    const { error } = await supabase.auth.updateUser({ password: recoveryPassword });
+    const response = await fetch("/api/auth/recovery/complete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: recoveryPassword }),
+    });
+    const result = await response.json().catch(() => ({}));
     setIsResetting(false);
-    if (error) { setErrorMessage(error.message); return; }
-    const restoreResponse = await fetch("/api/auth/recovery/restore-login", { method: "POST" });
-    if (!restoreResponse.ok) {
-      setErrorMessage("Your password changed, but the internal login address could not be restored. Contact the administrator before signing out.");
+    if (!response.ok) {
+      setErrorMessage(result.error ?? "The password could not be saved. Request a new code and try again.");
+      if (response.status === 401) setRecoveryStage("request");
       return;
     }
-    await supabase.auth.signOut();
     setRecoveryStage("closed");
-    setRecoveryOtp(""); setRecoveryPassword(""); setRecoveryConfirmPassword("");
-    setStatusMessage("Password reset successfully. You can now sign in with your new password.");
+    setRecoveryOtp(""); setRecoveryPassword(""); setRecoveryConfirmPassword(""); setRecoveryCooldown(0);
+    setStatusMessage("Password reset successfully. Sign in with your full name and the new password.");
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -278,9 +321,7 @@ export default function Home() {
         const message = error.message.toLowerCase();
         setErrorMessage(
           message.includes("invalid login credentials")
-            ? fullName.includes("@")
-              ? "The email address or password is incorrect. Homeroom approval does not change login credentials, and SMTP only affects password-recovery emails. Check the exact email and password used during registration."
-              : "Use the exact full name and password used during registration. Homeroom approval changes account status, not the login format."
+            ? "Use the exact full name and password used during registration. Homeroom approval changes account status, not the login format. If you reset your password, sign in with the new one."
             : error.message,
         );
       } else {
@@ -511,28 +552,41 @@ export default function Home() {
             )}
           </form>
 
-          {isLogin && recoveryStage !== "closed" && (
+          {isLogin && activeRecoveryStage !== "closed" && (
             <div className="recovery-panel" aria-label="Password recovery">
               <div className="recovery-heading">
-                <strong>{recoveryStage === "request" ? "Recover your password" : recoveryStage === "verify" ? "Enter your email code" : "Choose a new password"}</strong>
+                <strong>{activeRecoveryStage === "request" ? "Recover your password" : activeRecoveryStage === "verify" ? "Enter your email code" : "Choose a new password"}</strong>
                 <button type="button" className="forgot-button" onClick={() => setRecoveryStage("closed")}>Close</button>
               </div>
-              {recoveryStage === "request" && (
+              {activeRecoveryStage === "request" && (
                 <form onSubmit={sendRecoveryCode} className="recovery-form">
-                  <p>Enter your full name and the real email saved in your student profile. We will send a six-digit OTP to that address.</p>
+                  <p>Enter your full name and the recovery email on your account. We will send a six-digit code from the school&apos;s mail server.</p>
                   <FieldShell><UserIcon /><label className="sr-only" htmlFor="recovery-name">Full name</label><input id="recovery-name" name="recovery-name" type="text" placeholder="Full name" value={recoveryName} onChange={(event) => setRecoveryName(event.target.value)} required /></FieldShell>
                   <FieldShell><span className="field-icon" aria-hidden="true">@</span><label className="sr-only" htmlFor="recovery-email">Email address</label><input id="recovery-email" name="recovery-email" type="email" placeholder="Real email address" autoComplete="email" value={recoveryEmail} onChange={(event) => setRecoveryEmail(event.target.value.toLowerCase())} required /></FieldShell>
                   <button className="primary-button" type="submit" disabled={isResetting}>{isResetting ? "Sending…" : "Send OTP"}</button>
                 </form>
               )}
-              {recoveryStage === "verify" && (
+              {activeRecoveryStage === "verify" && (
                 <form onSubmit={verifyRecoveryCode} className="recovery-form">
-                  <p>We sent a code to <strong>{recoveryEmail}</strong>.</p>
-                  <FieldShell><label className="sr-only" htmlFor="recovery-otp">Six-digit code</label><input id="recovery-otp" inputMode="numeric" maxLength={6} value={recoveryOtp} onChange={(event) => setRecoveryOtp(event.target.value.replace(/\D/g, ""))} placeholder="Six-digit OTP" required /></FieldShell>
+                  <p>We sent a code to <strong>{recoveryEmail}</strong>. It expires in 10 minutes.</p>
+                  <FieldShell><label className="sr-only" htmlFor="recovery-otp">Six-digit code</label><input id="recovery-otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={recoveryOtp} onChange={(event) => setRecoveryOtp(event.target.value.replace(/\D/g, ""))} placeholder="Six-digit OTP" required /></FieldShell>
                   <button className="primary-button" type="submit" disabled={isResetting}>{isResetting ? "Verifying…" : "Verify code"}</button>
+                  <div className="recovery-actions">
+                    <button
+                      className="forgot-button"
+                      type="button"
+                      disabled={isResetting || recoveryCooldown > 0}
+                      onClick={() => { void resendRecoveryCode(); }}
+                    >
+                      {recoveryCooldown > 0 ? `Resend code in ${recoveryCooldown}s` : "Resend code"}
+                    </button>
+                    <button className="forgot-button" type="button" onClick={() => { setRecoveryStage("request"); setRecoveryOtp(""); setErrorMessage(""); setStatusMessage(""); }}>
+                      Use a different email
+                    </button>
+                  </div>
                 </form>
               )}
-              {recoveryStage === "reset" && (
+              {activeRecoveryStage === "reset" && (
                 <form onSubmit={finishPasswordReset} className="recovery-form">
                   <FieldShell><LockIcon /><label className="sr-only" htmlFor="recovery-password">New password</label><input id="recovery-password" type="password" value={recoveryPassword} onChange={(event) => setRecoveryPassword(event.target.value)} placeholder="New password" minLength={MIN_PASSWORD_LENGTH} required /></FieldShell>
                   <FieldShell><LockIcon /><label className="sr-only" htmlFor="recovery-confirm-password">Confirm password</label><input id="recovery-confirm-password" type="password" value={recoveryConfirmPassword} onChange={(event) => setRecoveryConfirmPassword(event.target.value)} placeholder="Confirm new password" minLength={MIN_PASSWORD_LENGTH} required /></FieldShell>
