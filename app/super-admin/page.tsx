@@ -5,5 +5,5 @@ export const metadata = { title: "Super admin" };
 
 export default async function SuperAdminPage() {
   const { profile } = await requireRole(["super_admin"]);
-  return <SuperAdminClient role={profile.role} />;
+  return <SuperAdminClient role={profile.role as "super_admin"} />;
 }

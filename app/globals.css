@@ -2652,3 +2652,163 @@ html[data-theme="dark"] .form-feedback.is-error { color: #ffb1b1; background: #3
 
 /* Cross-link between the two control workspaces. */
 .sidebar-cross-link { width: 100%; margin-bottom: 10px; text-align: left; }
+
+/* ---------------------------------------------------------------------------
+   Teacher registration
+   A staff form needs more fields than the student one, so it gets its own page
+   and a wider panel rather than being squeezed into the landing card.
+   --------------------------------------------------------------------------- */
+
+.teacher-registration-page .auth-stage {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  align-items: stretch;
+}
+
+.teacher-registration-hero {
+  display: flex;
+  min-height: 100%;
+  padding: clamp(24px, 4vw, 48px);
+  background:
+    radial-gradient(120% 90% at 12% 8%, rgba(22, 139, 250, 0.35), transparent 62%),
+    linear-gradient(155deg, #0d2a4a, #17456f 58%, #1d5b8f);
+  color: #eaf4ff;
+}
+
+.teacher-registration-hero .hero-copy {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 8px;
+}
+
+.teacher-registration-hero h1 { margin: 0; color: #fff; font-size: clamp(1.6rem, 3vw, 2.3rem); }
+.teacher-registration-hero .hero-school-name { margin: 0; color: #b8d8f5; }
+.teacher-registration-hero .panel-kicker { color: #9ecdf7; }
+
+.teacher-hero-note {
+  max-width: 34ch;
+  margin: 12px 0 0;
+  color: #cfe4f8;
+  line-height: 1.6;
+}
+
+.auth-panel-wide { max-width: 620px; }
+
+.teacher-form { display: grid; gap: 14px; }
+
+.teacher-field { display: grid; gap: 6px; }
+.teacher-field > span { color: var(--blue-900); font-size: 0.82rem; font-weight: 700; }
+.teacher-field input,
+.teacher-field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid rgba(31, 78, 121, 0.22);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--blue-950);
+  font: inherit;
+}
+.teacher-field textarea { min-height: 92px; resize: vertical; }
+.teacher-field small { color: var(--muted); font-size: 0.76rem; line-height: 1.45; }
+
+.teacher-password-row { display: flex; gap: 8px; }
+.teacher-password-row input { flex: 1 1 auto; }
+.teacher-show-password {
+  flex: 0 0 auto;
+  padding: 0 14px;
+  border: 1px solid rgba(31, 78, 121, 0.22);
+  border-radius: 12px;
+  background: #eef6ff;
+  color: var(--blue-800);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.teacher-next-steps {
+  margin: 16px 0;
+  padding: 16px;
+  border-radius: 14px;
+  background: #f2f8ff;
+}
+.teacher-next-steps p { margin: 0 0 8px; color: var(--blue-950); }
+.teacher-next-steps ol { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--muted); }
+
+.teacher-back-link { margin: 16px 0 0; color: var(--muted); font-size: 0.86rem; text-align: center; }
+.teacher-back-link a { color: var(--blue-600); font-weight: 700; }
+
+.staff-entry {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-align: center;
+}
+.staff-entry a { color: var(--blue-600); font-weight: 700; }
+
+/* Small role/kind tags used in the control-plane lists. */
+.super-kind-tag {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e3f1ff;
+  color: var(--blue-700);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+.super-kind-teacher { background: #e6f7ee; color: #157a45; }
+.super-kind-academic_leader { background: #fff3dc; color: #8a5a00; }
+.super-kind-super_admin { background: #ecdfff; color: #5b2ba8; }
+
+.super-role-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.super-role-card {
+  padding: 14px 16px;
+  border: 1px solid rgba(31, 78, 121, 0.14);
+  border-radius: 14px;
+  background: #f5faff;
+}
+.super-role-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.super-role-head strong { color: var(--blue-950); }
+.super-role-card p { margin: 8px 0 0; color: var(--muted); font-size: 0.84rem; line-height: 1.55; }
+.super-role-card code,
+.super-warning code,
+.super-form code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #e4eefb;
+  color: var(--blue-800);
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.82em;
+}
+
+html[data-theme="dark"] .teacher-field input,
+html[data-theme="dark"] .teacher-field textarea {
+  border-color: #2a4767;
+  background: #14263a;
+  color: #eaf4ff;
+}
+html[data-theme="dark"] .teacher-field > span { color: #d3e6fa; }
+html[data-theme="dark"] .teacher-show-password { border-color: #2a4767; background: #1b3150; color: #cfe3f8; }
+html[data-theme="dark"] .teacher-next-steps { background: #16283c; }
+html[data-theme="dark"] .teacher-next-steps p { color: #eaf4ff; }
+html[data-theme="dark"] .super-role-card { border-color: #23405f; background: #16283c; }
+html[data-theme="dark"] .super-role-head strong { color: #eaf4ff; }
+html[data-theme="dark"] .super-kind-tag { background: #1d3962; color: #bcd9ff; }
+html[data-theme="dark"] .super-kind-teacher { background: #14301f; color: #8fe3b4; }
+html[data-theme="dark"] .super-kind-academic_leader { background: #3a2f12; color: #ffd88a; }
+html[data-theme="dark"] .super-kind-super_admin { background: #2b1d45; color: #d3b6ff; }
+html[data-theme="dark"] .super-role-card code,
+html[data-theme="dark"] .super-warning code { background: #1b3150; color: #bcd9ff; }
+
+@media (max-width: 900px) {
+  .teacher-registration-page .auth-stage { grid-template-columns: minmax(0, 1fr); }
+  .teacher-registration-hero { min-height: 220px; }
+}

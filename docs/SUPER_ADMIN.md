@@ -1,160 +1,134 @@
-# Super admin
+# Roles, super admin, and academic leadership
 
-The super admin is the highest authority in the portal. It sees every account,
-approves registrations, creates teachers and admins, changes any role, publishes
-announcements, and reviews an audit log of everything privileged that happened.
+The portal has **four roles**. Nothing else exists in the database enum any more.
 
-Route: **`/super-admin`** · Server-guarded by `requireRole(["super_admin"])` ·
-Middleware-protected · Signed-out visitors are redirected to `/`.
+| Role | Registers where | Approved by | What they do |
+| --- | --- | --- | --- |
+| **Student** | Portal `/` → Register | Academic leader (or super admin) | Their dashboard, profile, classes, assignments |
+| **Teacher** | **`/teacher_registration`** | Academic leader (or super admin) | Attendance, assignments, grades, materials for their classes |
+| **Academic leader** | Created by the super admin | — | Approves teachers and students, homerooms, subjects, teaching assignments, timetable |
+| **Super admin** | Created by the super admin | — | Creates academic leader accounts, unblocks anyone stuck, enables/disables accounts, announcements, audit log |
 
----
-
-## 1. Create your super admin (one time)
-
-You need an account to promote. Pick one of these.
-
-### Option A — promote an account that already exists (recommended)
-
-Your portal currently has a real student account, **`Samuel Alemu Gebre`**
-(`samuel.alemu.gebre@students.dodola.local`, active). Promoting it means no new
-password is needed.
-
-In **Supabase → SQL Editor**, run:
-
-```sql
-select public.bootstrap_super_admin('Samuel Alemu Gebre');
-```
-
-or, from a machine with the service-role key in the environment:
-
-```bash
-SUPABASE_URL=https://ssyejdynzwwvvijhgluw.supabase.co \
-SUPABASE_SERVICE_ROLE_KEY=... \
-npm run bootstrap:super-admin -- "Samuel Alemu Gebre"
-```
-
-Then sign in on the portal with that full name and its current password. The
-login screen sends super admins straight to `/super-admin`.
-
-### Option B — promote a brand-new account
-
-1. On the portal, use **Register** with your own full name (e.g. `Samuel Alemu`)
-   and a strong password. Registration is fine — it starts as a pending student.
-2. Run the same command with that exact name:
-
-```sql
-select public.bootstrap_super_admin('Samuel Alemu');
-```
-
-The function refuses to run if the name does not exist or matches more than one
-account, so a typo cannot leave you with zero super admins. If two accounts share
-a name, use the id instead:
-
-```sql
-select id, full_name, role from public.profiles where full_name ilike '%samuel%';
-
-select public.bootstrap_super_admin_for('<paste-the-uuid>');
-```
-
-### After you are in
-
-- Add a **recovery email** for your own account (Accounts tab) — otherwise the
-  password-reset flow has nothing to send to.
-- Both bootstrap functions are revoked from `anon` and `authenticated`, so they
-  can only be run from the SQL editor / service role. They never run from the
-  browser.
+Removed: `school_director` and `admission_officer`. They existed in the enum but
+were never assignable in any working flow. Any account still holding one was
+moved to `academic_leader` during the migration.
 
 ---
 
-## 2. What the page does
+## 1. Teacher registration (`/teacher_registration`)
 
-| Tab | What you control |
+Teachers register themselves — the super admin cannot create them, by design.
+
+1. They open **`/teacher_registration`** (also linked from the sign-in page).
+2. They give full name, email, optional phone, qualification, subject, optional
+   experience, and a password. The form requires human verification.
+3. Their Auth account is created with the internal address derived from the full
+   name (`first.last@students.dodola.local`), exactly like students, so **full-name
+   sign-in keeps working**. Their real email is stored on the application for
+   approval and password recovery.
+4. The signup trigger makes a pending profile; the page flips it to
+   `role = teacher`, `account_status = pending`.
+5. A row is inserted into `public.teacher_applications`.
+6. An academic leader approves it, which activates the account.
+7. The leader then gives them subjects, classes and a homeroom.
+
+A teacher who created an account but never submitted the form can never be
+approved — there is nothing to review. Both review screens list those accounts by
+name so they do not silently disappear.
+
+---
+
+## 2. Academic leader workspace (`/admin`)
+
+| Tab | What it does |
 | --- | --- |
-| **Overview** | 26 live counts: accounts, roles, statuses, applications, classes, subjects, homerooms, timetable periods, attendance, assignments, submissions, grades, materials, announcements, recovery requests, audit events. |
-| **Approvals** | Approve or reject pending registrations. Approving activates the account **and enrolls the student in the grade/section they applied for**. Rejecting disables access and withdraws any enrollment, keeping all records. |
-| **Accounts** | Every account, searchable and filterable by role and status. Change any role or status inline. |
-| **Add staff** | Create a teacher, academic leader, school director, admission officer, or another super admin. |
-| **Announcements** | Publish, draft, unpublish. |
-| **Audit log** | Every approval, rejection, role change, staff creation and bootstrap, with actor and timestamp. |
-
-### Staff accounts
-
-Staff cannot register themselves — that is deliberate, because the only public
-registration form creates students with a student ID format.
-
-From **Add staff**, enter the full name, role, and the staff member's real email.
-The server (`POST /api/super-admin/staff`):
-
-1. verifies the caller is an active super admin using *their own session*;
-2. generates a 16-character temporary password on the server;
-3. creates a confirmed Auth account with the internal address
-   `first.last@students.dodola.local` (same full-name sign-in as students);
-4. promotes the profile to the chosen role with status `active`;
-5. stores their real email as `recovery_email` so password reset works;
-6. writes an audit row.
-
-The temporary password is shown **once**, is never stored, and never travels
-from the browser to Supabase. Hand it over privately; the staff member changes it
-from the account menu.
+| **Overview** | Counts of waiting teachers/students, teacher numbers, homeroom coverage, timetable size |
+| **Approvals** | Teacher applications and student registrations, approve or reject with an optional reason |
+| **Teachers** | Every teacher, their homeroom and subject count, disable an active teacher |
+| **Homerooms** | One homeroom teacher per class |
+| **Subjects** | Add subjects, then give each teacher a subject and a class |
+| **Timetable** | Add or remove periods: day, start, end, teacher, subject, room |
+| **Students** | Read-only list of student accounts |
 
 ---
 
-## 3. Security model
+## 3. Super admin (`/super-admin`)
 
-The control plane does **not** grant the super admin direct table write access.
-Every privileged mutation is a `security definer` RPC in
-`supabase/super_admin.sql` that re-checks `public.is_super_admin()` on each call,
-so a crafted request from a signed-in student is refused by the database, not just
-by the UI.
+The super admin **cannot change anyone's role.** That was deliberate: role editing
+was the one control that could quietly turn a student into a director.
 
-Verified in a transaction against the live database:
+What it *can* do:
+
+- **Create** an `academic_leader` or another `super_admin` account.
+- **Enable or disable** any account.
+- **Approve anyone who is stuck**, of either kind, from the Approvals tab.
+- Publish announcements, read the audit log, see every number in the portal.
+
+---
+
+## 4. Creating the school super admin
+
+Already done on this project, but here is how:
+
+```sql
+select public.bootstrap_super_admin('Dodola Ifa Boru Special Boarding School');
+```
+
+Or to create the Auth account from scratch, run `supabase/create_super_admin.sql`
+after setting the password on the `v_pass` line.
+
+Sign in with the full name and that password; the login screen sends super admins
+to `/super-admin`.
+
+---
+
+## 5. Security model
+
+No new table write access is granted to anyone. Every privileged mutation is a
+`security definer` function that re-checks the caller on each call:
+
+| Function | Who may call it | What it refuses |
+| --- | --- | --- |
+| `set_student_approval` | leader, super admin | acting on a non-student |
+| `set_teacher_approval` | leader, super admin | acting on a non-teacher, or a teacher with no application |
+| `set_account_status` | super admin | changing their own state, disabling the last super admin |
+| `set_super_admin_account` | super admin | any role except `academic_leader` / `super_admin`, a bad email |
+| `super_admin_overview` | super admin | everyone else |
+| `bootstrap_super_admin` | SQL editor only | a missing or ambiguous name |
+
+Verified against the live database in a rolled-back transaction:
 
 | Attempt | Result |
 | --- | --- |
-| Student calls `super_admin_overview()` | refused |
-| Student calls `set_account_approval()` | refused |
-| Student calls `set_account_role()` | refused |
-| Super admin reads the overview | allowed |
-| Super admin promotes a teacher | allowed, audited |
-| Super admin changes **their own** role | refused |
-| Demoting the **last** active super admin | refused |
+| Leader approves a teacher | allowed, audited |
+| Leader approves a student | allowed, audited |
+| Leader creates a staff account | refused |
+| Leader disables a super admin | refused |
+| Leader creates a student | refused |
+| Super admin creates an academic leader | allowed, email normalised, audited |
+| Super admin creates a teacher | refused |
+| Super admin creates a student | refused |
+| Super admin approves a stranded teacher | allowed |
+| Super admin disables a student | allowed |
+| Super admin disables **themselves** | refused |
+| Teacher approves anyone | refused |
+| Teacher toggles an account | refused |
+| `set_account_role` (the old any-role RPC) | **no longer exists** |
 
-Other properties:
-
-- `admin_audit_log` is RLS-protected, read-only to super admins, and its writer
-  function is revoked from the browser.
-- The last active super admin can never be demoted, disabled, or deleted, so the
-  portal cannot lock everyone out.
-- Rejecting a registration never deletes grades, attendance, submissions, or
-  materials.
-- Students can still only read their own rows; nothing in this migration widens
-  student visibility.
-
-Run `npm run test:super-admin` (46 assertions) to keep these rules honest.
+Run `npm run test:super-admin` (48 assertions) to keep this honest.
 
 ---
 
-## 4. Files
+## 6. Files
 
 | Path | Role |
 | --- | --- |
-| `supabase/super_admin.sql` | Helpers, RPCs, audit log, RLS, bootstrap functions |
-| `app/super-admin/page.tsx` | Server guard |
-| `app/super-admin/SuperAdminClient.tsx` | The six tabs |
-| `app/api/super-admin/staff/route.ts` | Server-side staff creation |
-| `scripts/bootstrap-super-admin.mjs` | First-super-admin script |
-| `scripts/test-super-admin.mjs` | Security regression tests |
-
-## 5. Next: teacher and admin registration
-
-The staff-creation flow above is the foundation. When we do registration for
-teachers and admins, the pieces already in place are:
-
-- a `pending` account that an approver can see immediately,
-- `set_account_approval` / `set_account_role` to activate with the right role,
-- `recovery_email` on every staff row for password reset,
-- an audit trail for who approved whom.
-
-What it still needs is a separate staff application form (so a teacher can
-apply with a subject and a CV without the student grade/section fields), and a
-decision on whether staff self-approve or need two approvals.
+| `lib/auth/roles.ts` | The four roles, labels, descriptions, home paths, `authEmailForName` |
+| `lib/auth/guards.ts` | Server-side route guards |
+| `supabase/super_admin.sql` | Enum reduction, RPCs, RLS, audit log, bootstrap |
+| `supabase/create_super_admin.sql` | Creates the school super admin Auth account |
+| `app/teacher_registration/` | Public teacher registration |
+| `app/admin/` | Academic leader workspace |
+| `app/super-admin/` | Super admin control plane |
+| `app/api/super-admin/staff/route.ts` | Server-side leader creation |
+| `scripts/test-super-admin.mjs` | Regression tests |

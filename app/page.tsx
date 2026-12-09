@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { FormEvent, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DecorativeWaves } from "@/components/DecorativeWaves";
 import { studentAuthEmail, supabase } from "@/lib/supabase";
@@ -9,6 +10,7 @@ import { describeQueryError } from "@/lib/query-errors";
 import { EyeIcon, FieldShell, LockIcon, UserIcon } from "@/components/auth-fields";
 import { OtpInput } from "@/components/OtpInput";
 import { TurnstileWidget } from "@/components/TurnstileWidget";
+import { homePathForRole, type AppRole } from "@/lib/auth/roles";
 
 type Mode = "login" | "register" | "forgot";
 type RecoveryStage = "request" | "verify" | "reset";
@@ -345,15 +347,7 @@ export default function Home() {
           return;
         }
         const role = roleProfile?.role;
-        router.replace(
-          role === "teacher"
-            ? "/teacher/dashboard"
-            : role === "super_admin"
-              ? "/super-admin"
-              : ["academic_leader", "school_director"].includes(role ?? "")
-                ? "/admin"
-                : "/student/dashboard",
-        );
+        router.replace(homePathForRole(role as AppRole));
       }
 
       setIsSubmitting(false);
@@ -597,6 +591,12 @@ export default function Home() {
               <button className="forgot-button" type="button" onClick={startRecovery}>
                 Forgot password?
               </button>
+            )}
+
+            {isLogin && (
+              <p className="staff-entry">
+                Teacher? <Link href="/teacher_registration">Register here</Link> — an academic leader approves it.
+              </p>
             )}
 
             <button className="primary-button" type="submit" disabled={isSubmitting || (!isLogin && !registrationTurnstileToken)}>

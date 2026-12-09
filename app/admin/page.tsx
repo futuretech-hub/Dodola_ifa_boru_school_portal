@@ -1,7 +1,9 @@
 import { requireRole } from "@/lib/auth/guards";
 import AcademicLeadershipClient from "./AcademicLeadershipClient";
 
+export const metadata = { title: "Academic leadership" };
+
 export default async function AcademicLeadershipPage() {
-  const { profile } = await requireRole(["academic_leader", "school_director", "super_admin"]);
-  return <AcademicLeadershipClient role={profile.role} />;
+  await requireRole(["academic_leader"]);
+  return <AcademicLeadershipClient />;
 }

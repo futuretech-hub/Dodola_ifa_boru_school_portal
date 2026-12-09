@@ -69,9 +69,18 @@ Then create the first super admin — see [`docs/SUPER_ADMIN.md`](docs/SUPER_ADM
 select public.bootstrap_super_admin('Your Exact Full Name');
 ```
 
-Super admins sign in with their full name and land on `/super-admin`, where they
-approve registrations, create teacher and admin accounts, change any role and
-status, publish announcements, and read the audit log. Staff cannot self-register.
+The portal has four roles: **student**, **teacher**, **academic_leader** and
+**super_admin**.
+
+- Students register on the landing page.
+- Teachers register at **`/teacher_registration`** and are approved by an academic leader.
+- Academic leaders run `/admin`: approve teachers and students, assign homerooms and
+  subjects, and build the timetable.
+- Super admins run `/super-admin`: create academic leader accounts, enable or disable
+  any account, approve anyone who is stuck, publish announcements, read the audit log.
+  They cannot change roles.
+
+Full model and security notes: [`docs/SUPER_ADMIN.md`](docs/SUPER_ADMIN.md).
 
 Then configure the two public environment variables, the server-only `SUPABASE_SERVICE_ROLE_KEY`, and the `SMTP_*` / `RECOVERY_*` variables in Vercel for Production, Preview, and Development. Password recovery sends a six-digit OTP over SMTP (MailerSend) and is verified server-side. See [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md), [`docs/VERCEL_SETUP.md`](docs/VERCEL_SETUP.md), [`docs/SMTP_SETUP_CHECKLIST.md`](docs/SMTP_SETUP_CHECKLIST.md), [`docs/REAL_EMAIL_SETUP.md`](docs/REAL_EMAIL_SETUP.md), and [`docs/SMTP_OTP_RECOVERY.md`](docs/SMTP_OTP_RECOVERY.md).
 

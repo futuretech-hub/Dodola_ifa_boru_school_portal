@@ -14,7 +14,8 @@ import { getSupabaseAdminClient } from "@/lib/supabase/admin";
  * admin can hand it over. Nothing is stored in the portal.
  */
 
-const ALLOWED_ROLES = ["teacher", "academic_leader", "school_director", "admission_officer", "super_admin"] as const;
+// Only these two. Teachers register themselves at /teacher_registration.
+const ALLOWED_ROLES = ["academic_leader", "super_admin"] as const;
 type StaffRole = (typeof ALLOWED_ROLES)[number];
 
 /** Turn a full name into the same internal login address students use. */
@@ -76,7 +77,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Use letters, spaces, apostrophes, dots and hyphens in the name." }, { status: 400 });
   }
   if (!ALLOWED_ROLES.includes(role as StaffRole)) {
-    return NextResponse.json({ error: "Choose a valid staff role." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Only an academic leader or super admin can be created here. Teachers register at /teacher_registration." },
+      { status: 400 },
+    );
   }
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(recoveryEmail)) {
     return NextResponse.json({ error: "Enter the staff member's real email so they can recover their password." }, { status: 400 });
