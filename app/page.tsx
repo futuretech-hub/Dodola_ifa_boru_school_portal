@@ -166,6 +166,10 @@ export default function Home() {
   const [recoveryNotice, setRecoveryNotice] = useState("");
   const [registrationTurnstileToken, setRegistrationTurnstileToken] = useState("");
   const [recoveryTurnstileToken, setRecoveryTurnstileToken] = useState("");
+  // Bumped whenever a token has been spent server-side (a Turnstile token is single
+  // use), which clears the box so the visitor ticks it again.
+  const [registrationVerifyRound, setRegistrationVerifyRound] = useState(0);
+  const [recoveryVerifyRound, setRecoveryVerifyRound] = useState(0);
   const setRegistrationToken = useCallback((token: string) => setRegistrationTurnstileToken(token), []);
   const setRecoveryToken = useCallback((token: string) => setRecoveryTurnstileToken(token), []);
 
@@ -223,6 +227,8 @@ export default function Home() {
     });
     const result = await response.json().catch(() => ({}));
     setIsRecovering(false);
+    // Single-use token: force a fresh tick before another send.
+    setRecoveryVerifyRound((round) => round + 1);
     if (!response.ok) {
       setRecoveryError(result.error ?? "The reset code could not be sent. Try again in a minute.");
       if (response.status === 429) setRecoveryCooldown(60);
@@ -371,8 +377,10 @@ export default function Home() {
     const turnstileResponse = await fetch("/api/auth/turnstile/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: registrationTurnstileToken }),
+      body: JSON.stringify({ token: registrationTurnstileToken, action: "register" }),
     });
+    // The token is spent either way, so require a fresh tick for the next attempt.
+    setRegistrationVerifyRound((round) => round + 1);
     if (!turnstileResponse.ok) {
       const turnstileResult = await turnstileResponse.json().catch(() => ({}));
       setErrorMessage(turnstileResult.error ?? "Human verification failed. Please complete the checkbox again.");
@@ -570,7 +578,11 @@ export default function Home() {
             )}
 
             {mode === "register" && (
-              <TurnstileWidget action="register" onTokenChange={setRegistrationToken} />
+              <TurnstileWidget
+                action="register"
+                onTokenChange={setRegistrationToken}
+                resetSignal={registrationVerifyRound}
+              />
             )}
 
             {isLogin && (
@@ -579,7 +591,7 @@ export default function Home() {
               </button>
             )}
 
-            <button className="primary-button" type="submit" disabled={isSubmitting || (!isLogin && !registrationTurnstileToken)}>
+            <button className="primary-button" type="submit" disabled={isSubmitting}>
               {isLogin ? <LoginIcon /> : <RegisterIcon />}
               <span>{isLogin ? "Log In" : "Register"}</span>
             </button>
@@ -622,8 +634,12 @@ export default function Home() {
                       required
                     />
                   </FieldShell>
-                  <TurnstileWidget action="password-recovery" onTokenChange={setRecoveryToken} />
-                  <button className="primary-button" type="submit" disabled={isRecovering || !recoveryTurnstileToken}>
+                  <TurnstileWidget
+                    action="password-recovery"
+                    onTokenChange={setRecoveryToken}
+                    resetSignal={recoveryVerifyRound}
+                  />
+                  <button className="primary-button" type="submit" disabled={isRecovering}>
                     <span>{isRecovering ? "Sending…" : "Send code"}</span>
                   </button>
                 </form>

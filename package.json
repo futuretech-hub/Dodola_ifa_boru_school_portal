@@ -18,7 +18,8 @@
     "cap:sync": "npx cap sync android",
     "cap:open": "npx cap open android",
     "cap:build:debug": "npm run build && npm run cap:sync && cd android && ./gradlew assembleDebug",
-    "test:otp": "node scripts/test-otp.mjs"
+    "test:otp": "node scripts/test-otp.mjs",
+    "test:turnstile": "node scripts/test-turnstile.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
