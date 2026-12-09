@@ -11,13 +11,48 @@ SMTP configuration checklist: [`SMTP_SETUP_CHECKLIST.md`](SMTP_SETUP_CHECKLIST.m
 
 ## Cloudflare Turnstile human checker
 
-Create one Cloudflare Turnstile widget in Managed mode and add the production
-hostname `dodolaifaboruspecialboardingschoolportal.vercel.app` plus `localhost`
-for local testing. Configure the public site key as
+Create one Cloudflare Turnstile widget in **Managed** mode and add the
+production hostname `dodolaifaboruspecialboardingschoolportal.vercel.app` plus
+`localhost` for local testing. Configure the public site key as
 `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and the private secret as
-`TURNSTILE_SECRET_KEY` in Vercel Production. The visible checker appears only
-on registration and the initial password-recovery request; normal login,
-OTP verification, and password change remain unchanged.
+`TURNSTILE_SECRET_KEY` in Vercel Production. Optionally set
+`TURNSTILE_EXPECTED_HOSTNAME` to the production hostname so tokens minted on
+another site are rejected.
+
+The visible checker appears only on registration and the initial
+password-recovery request; normal login, OTP verification, and password change
+remain unchanged.
+
+### The box the visitor clicks
+
+`components/TurnstileWidget.tsx` draws its own "Verify you are human" row with a
+check square, and it does **not** contact Cloudflare until that row is pressed.
+On the click the Turnstile widget is rendered in place and the challenge runs,
+so a trusted visitor sees the tick straight away while a suspicious one gets
+Cloudflare's own prompt in the same frame. The shell collapses to zero height
+before the click, so the form does not reserve an empty gap.
+
+Why the mode still matters: the widget mode lives on the **sitekey** in the
+Cloudflare dashboard, not in the markup. `appearance` and `execution` are
+presentation only and cannot force a checkbox out of a Non-Interactive or
+Invisible widget. Managed is the mode that can show Cloudflare's checkbox.
+
+### What the server checks
+
+`lib/auth/turnstile.ts` verifies with `siteverify` and then also rejects:
+
+- a missing `TURNSTILE_SECRET_KEY` (fails closed rather than skipping the check);
+- an empty token, or a token already spent in this server instance;
+- Cloudflare's `timeout-or-duplicate` code;
+- an `action` that does not match the form (`register` / `password-recovery`);
+- a `challenge_ts` older than five minutes;
+- a `hostname` mismatch when `TURNSTILE_EXPECTED_HOSTNAME` is set.
+
+A Turnstile token is single use, so both forms pass a `resetSignal` to the
+widget. After a token has been spent (even when the request failed) the box
+clears and the visitor ticks it again before retrying.
+
+Run `npm run test:turnstile` to check these rules without a browser.
 
 ## Flow
 

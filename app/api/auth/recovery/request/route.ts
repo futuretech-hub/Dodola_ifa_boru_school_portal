@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { findRecoverableAccount } from "@/lib/auth/recovery-accounts";
+import { turnstileRemoteIp, verifyTurnstile } from "@/lib/auth/turnstile";
 import {
   MAX_REQUESTS_PER_HOUR,
   OTP_TTL_MINUTES,
@@ -66,24 +67,16 @@ export async function POST(request: Request) {
     );
   }
 
-  const turnstileSecret = process.env.TURNSTILE_SECRET_KEY;
-  if (!turnstileSecret) {
-    return NextResponse.json({ error: "Human verification is not configured on this deployment." }, { status: 500 });
-  }
-  if (!turnstileToken) {
-    return NextResponse.json({ error: "Complete the human verification and try again." }, { status: 400 });
-  }
-  const turnstileData = new FormData();
-  turnstileData.append("secret", turnstileSecret);
-  turnstileData.append("response", turnstileToken);
-  const turnstileResponse = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    body: turnstileData,
-    cache: "no-store",
-  });
-  const turnstileResult = await turnstileResponse.json() as { success?: boolean };
-  if (!turnstileResponse.ok || !turnstileResult.success) {
-    return NextResponse.json({ error: "Human verification failed. Please complete the checkbox again." }, { status: 403 });
+  // Human check first: it is cheap to reject and stops unverified traffic before
+  // any database work. The action pins the token to this form.
+  const turnstile = await verifyTurnstile(
+    turnstileToken,
+    "password-recovery",
+    turnstileRemoteIp(request),
+  );
+  if (!turnstile.ok) {
+    const status = turnstile.reason.includes("not configured") ? 500 : 403;
+    return NextResponse.json({ error: turnstile.reason }, { status });
   }
 
   try {
