@@ -255,6 +255,19 @@ a {
   gap: 12px;
 }
 
+.turnstile-shell {
+  min-height: 65px;
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.turnstile-config-warning {
+  margin: 2px 0;
+  color: #a14d00;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
 .field-shell {
   position: relative;
   display: flex;

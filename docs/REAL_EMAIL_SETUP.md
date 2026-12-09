@@ -1,180 +1,40 @@
-# SMTP OTP password recovery (MailerSend sandbox)
+# Full-name login and real-email OTP recovery
 
-Password reset no longer depends on Supabase Auth sending mail and no longer
-replaces the synthetic login address. The portal generates a six-digit code,
-stores only its hash, and delivers it through the school's SMTP relay. The
-code is verified on the server and the password is changed with the Admin API,
-so an abandoned reset can never break full-name login.
+Students register and log in with their full name and password. Registration email is optional. Internally, Supabase Auth uses a synthetic address derived from the full name so that the real email is never required for normal login. After approval, the student can add or update a real recovery email in **Student profile**.
 
-Full design and the reasoning behind it: [`SMTP_OTP_RECOVERY.md`](SMTP_OTP_RECOVERY.md).
-SMTP configuration checklist: [`SMTP_SETUP_CHECKLIST.md`](SMTP_SETUP_CHECKLIST.md).
+Password recovery asks for the full name and the real email saved in `student_profiles.email`. The server verifies the pair, temporarily assigns that email to the Auth account, and asks Supabase to send the OTP. After the OTP is verified and the password is changed, the server restores the synthetic Auth address so full-name login keeps working.
 
-## Flow
+## Database migration
 
-1. The sign-in page asks for the full name and the recovery email on the account.
-2. `POST /api/auth/recovery/request` matches them against `profiles`
-   (`account_status = 'active'`), applies the rate limits, stores a hashed
-   challenge, and sends the code over SMTP.
-3. `POST /api/auth/recovery/verify` checks expiry, attempts, and the hash, then
-   sets a signed, http-only `difb_recovery_ticket` cookie.
-4. `POST /api/auth/recovery/complete` changes the password with the service-role
-   Admin API and marks the challenge used.
+For an existing project, run `supabase/real_email_recovery.sql` once in Supabase Dashboard → SQL Editor. A fresh install gets the column from `supabase/schema.sql`.
 
-Nothing writes to `auth.users.email`, so full-name login keeps working no matter
-where the browser stops.
+## Server environment variable
 
-## Database
+Add `SUPABASE_SERVICE_ROLE_KEY` to Vercel for Production, Preview, and Development as a server-only variable. Do not name it `NEXT_PUBLIC_*`, put it in browser code, commit it, or share it in chat. The recovery API requires this key to match names and emails without exposing student records through the public client.
 
-Run [`supabase/otp_recovery.sql`](../supabase/otp_recovery.sql) once, or apply the
-migration with the Supabase MCP tool. It adds `profiles.recovery_email`, the
-`recovery_challenges` table (RLS on, no policies, client grants revoked), and
-`purge_recovery_challenges()`. Schedule the purge daily with `pg_cron` (already applied to the production
-project as job `purge-recovery-challenges`, 02:30 daily):
+## Cloudflare Turnstile human checker
 
-```sql
-create extension if not exists pg_cron;
+Create one Cloudflare Turnstile widget in Managed mode and add the production hostname `dodolaifaboruspecialboardingschoolportal.vercel.app` plus `localhost` for local testing. Add its public site key to Vercel as `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and its private secret key as `TURNSTILE_SECRET_KEY`. Use Secret type for the private key. The visible checker appears only on registration and the first password-recovery step; normal login is unchanged.
 
-select cron.schedule('purge-recovery-challenges', '30 2 * * *',
-                     $$select public.purge_recovery_challenges()$$);
-```
+## MailerSend sandbox SMTP
 
-Check it with `select jobid, jobname, schedule, active from cron.job;`.
+MailerSend's free sandbox/test domain can be used without a custom domain or payment card. It is intended for testing and is limited to 100 emails per month and up to two unique recipients until approval. Create an SMTP user in MailerSend and keep its password private.
 
-## Environment variables
+In Supabase Dashboard → Authentication → SMTP Settings, use:
 
-Server-only. Never prefix these with `NEXT_PUBLIC_`, never commit them, and never
-paste them into chat.
+- Host: `smtp.mailersend.net`
+- Port: `587` (TLS/STARTTLS; port `2525` is an alternative)
+- Username/password: the generated MailerSend SMTP credentials
+- Sender name: `Dodola Ifa Boru School`
+- Sender email: `hello@test-dnvo4d9j7d3g5r86.mlsender.net`
 
-```env
-SMTP_HOST=smtp.mailersend.net
-SMTP_PORT=587
-SMTP_USER=MS_xxxxxxxx@test-xxxxxxxx.mlsender.net
-SMTP_PASSWORD=the-password-shown-once-by-mailersend
-SMTP_FROM=Ifaboru@test-xxxxxxxx.mlsender.net
-SMTP_SENDER_NAME=Dodola Ifa Boru Special Boarding School
+In Authentication → Providers → Email, keep Email enabled and disable **Confirm email** so registration creates a session immediately. In Authentication → URL Configuration, set the Site URL to `https://dodolaifaboruspecialboardingschoolportal.vercel.app` and allow `https://dodolaifaboruspecialboardingschoolportal.vercel.app/reset-password` plus `http://localhost:3000/reset-password`.
 
-RECOVERY_OTP_PEPPER=<48+ random characters>
-RECOVERY_TICKET_SECRET=<48+ different random characters>
-
-NEXT_PUBLIC_SITE_URL=https://dodolaifaboruspecialboardingschoolportal.vercel.app
-SUPABASE_SERVICE_ROLE_KEY=<Supabase service role key>
-```
-
-Generate the two secrets with:
-
-```bash
-node -e "console.log(require('crypto').randomBytes(36).toString('base64url'))"
-```
-
-`SMTP_FROM` must be a **bare address on the MailerSend trial domain**. A display
-name belongs in `SMTP_SENDER_NAME`; putting one in `SMTP_FROM` is rejected at
-startup with a clear error instead of a cryptic 5xx from the relay.
-
-Verify everything with:
-
-```bash
-node --env-file=.env.local scripts/check-smtp.mjs
-node --env-file=.env.local scripts/check-smtp.mjs your.address@example.com
-```
-
-## Choosing a mail provider
-
-The mail relay is configured entirely through environment variables, so switching
-providers never requires a code change. What each option costs you:
-
-| Provider | Free volume | Recipients | Domain needed | Phone needed |
-| --- | --- | --- | --- | --- |
-| Supabase built-in | 2 emails/hour | **organization team members only** | no | no |
-| MailerSend sandbox | 100/month | **2 unique addresses** | no | no |
-| **Gmail SMTP** | 500 recipients/day | anyone | **no** | no (needs 2-Step Verification) |
-| Brevo | 300/day | anyone | no (single sender) | **yes** |
-| SMTP2GO | 1,000/month, 200/day | anyone | no (single sender) | **yes**, and Gmail signups are refused |
-| MailerSend / Brevo + own domain | 500–9,000/month | anyone | yes | no |
-
-No free relay offers all three of: no domain, no phone, and arbitrary recipients.
-Pick which one to give up.
-
-### Gmail SMTP — the option that needs no domain and no new phone
-
-Gmail App Passwords require 2-Step Verification on the Google account, which most
-accounts already have.
-
-1. Google Account → Security → confirm **2-Step Verification** is on.
-2. Open `https://myaccount.google.com/apppasswords`, name it "School Portal".
-3. Copy the 16-character password and paste it without spaces.
-
-```env
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USER=yourname@gmail.com
-SMTP_PASSWORD=the16characterapppassword
-SMTP_FROM=yourname@gmail.com
-```
-
-`SMTP_FROM` must be that exact address: Gmail rewrites the From header for any
-other address. Limits are 500 recipients per rolling 24 hours; exceeding them
-blocks all sending from that mailbox for up to 24 hours.
-
-## MailerSend sandbox limits
-
-MailerSend trial/test domains work without a custom domain or payment card:
-
-- 100 emails per month and 100 requests per day;
-- one SMTP user;
-- up to **two unique recipients** until the account is approved.
-
-That makes the sandbox usable for testing and unsuitable for a whole school. The
-limits that matter for this flow are the two unique recipients and the monthly
-cap: once they are reached, MailerSend rejects delivery and the portal reports
-that the code could not be delivered.
-
-## What to configure in Supabase — and what not to
-
-The SMTP fields in **Authentication → Emails** (host `smtp.mailersend.net`, port
-`587`, the `MS_` username, the trial-domain sender) are still worth keeping, but
-they are **no longer used by password recovery**. They only affect Supabase's own
-messages. Two points to be careful about:
-
-- **`mailer_otp_length` is currently `8` and does not affect recovery.** The portal
-  generates its own six-digit code, so this flow works unchanged. Only a
-  Supabase-sent OTP would use that value; set it to `6` (expiration `600`) if you
-  ever rely on one. Location: Authentication → Sign In / Providers → Email, not the
-  Emails tab.
-- **Do not change the Reset Password template to include `{{ .Token }}`** believing
-  it will be used. Recovery mail now comes from the portal itself with the school
-  layout in `lib/auth/recovery.ts`.
-
-Supabase Auth settings that should stay as they are:
-
-- **Confirm email: off** (`mailer_autoconfirm: true`) so registration creates a
-  session immediately.
-- **Site URL** `https://dodolaifaboruspecialboardingschoolportal.vercel.app` and
-  the allow-list entries for `/reset-password` (production and localhost). The
-  page now redirects to `/?recovery=start`, which opens the recovery panel, so
-  old bookmarks and any legacy redirect keep working.
-
-## Rate limits in this flow
-
-| Limit | Value | Where |
-| --- | --- | --- |
-| Resend cooldown per account | 60 s | `request` route |
-| Codes per account per hour | 5 | `request` route |
-| Requests per network per hour | 20 | `request` route, hashed IP |
-| Wrong code attempts per challenge | 5 | `verify` route |
-| Code lifetime | 10 min | `recovery_challenges.expires_at` |
-| Reset ticket lifetime | 10 min, http-only, single use | signed cookie |
-
-The response to the request step is always the same generic sentence, delivered
-after a fixed minimum delay, so it does not reveal whether an account exists.
+In Authentication → Email Templates → Reset Password, include `{{ .Token }}` prominently. Supabase SMTP only delivers the OTP; it does not validate normal login credentials or homeroom approval.
 
 ## Troubleshooting
 
-| Symptom | Cause |
-| --- | --- |
-| “The recovery service could not check the student profile. Verify the database migration and try again.” | This text belongs to the previous release. It appeared when `service_role` lacked `SELECT` on `student_profiles` because the project had RLS policies but no table grants. Fixed by `supabase/otp_recovery.sql` (section 1b). If you still see it, the deployment is running the old code — check that the PR is on `main` and redeployed. |
-| “If the full name and recovery email match…” and no email | The pair did not match exactly, the account is not `active`, or the address is not saved in `profiles.recovery_email`. |
-| “The reset email could not be delivered” | The relay rejected the message: sandbox recipient cap, wrong `SMTP_FROM` domain, or bad credentials. Check the MailerSend activity log. |
-| “Wait Ns before requesting another” | The 60-second resend cooldown. |
-| “Too many incorrect attempts” | Five wrong codes; request a new one. The previous challenge is invalidated automatically. |
-| “Your reset session expired” | The ticket cookie is older than ten minutes or the tab was closed; request a new code. |
-| Sign-in fails after a reset | The password must be at least 8 characters with a letter and a number, and cannot contain the student's name. The reset route enforces this server-side. |
+- “Use the exact full name…” means the normal full-name/password login values do not match Supabase Auth. SMTP is not involved.
+- A generic recovery success message means the name/email pair did not match, intentionally without revealing which field was wrong.
+- A missing service-role message means `SUPABASE_SERVICE_ROLE_KEY` is absent from the server environment.
+- A provider message during Send OTP points to Supabase SMTP configuration, MailerSend sender/test-domain restrictions, rate limits, or the recipient address. Wait for Supabase's recovery throttle before repeating a test.
