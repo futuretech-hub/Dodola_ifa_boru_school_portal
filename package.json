@@ -19,7 +19,9 @@
     "cap:open": "npx cap open android",
     "cap:build:debug": "npm run build && npm run cap:sync && cd android && ./gradlew assembleDebug",
     "test:otp": "node scripts/test-otp.mjs",
-    "test:turnstile": "node scripts/test-turnstile.mjs"
+    "test:turnstile": "node scripts/test-turnstile.mjs",
+    "test:super-admin": "node scripts/test-super-admin.mjs",
+    "bootstrap:super-admin": "node scripts/bootstrap-super-admin.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
