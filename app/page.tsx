@@ -591,7 +591,7 @@ export default function Home() {
               </button>
             )}
 
-            <button className="primary-button" type="submit" disabled={isSubmitting}>
+            <button className="primary-button" type="submit" disabled={isSubmitting || (!isLogin && !registrationTurnstileToken)}>
               {isLogin ? <LoginIcon /> : <RegisterIcon />}
               <span>{isLogin ? "Log In" : "Register"}</span>
             </button>
@@ -639,7 +639,11 @@ export default function Home() {
                     onTokenChange={setRecoveryToken}
                     resetSignal={recoveryVerifyRound}
                   />
-                  <button className="primary-button" type="submit" disabled={isRecovering}>
+                  <button
+                    className="primary-button"
+                    type="submit"
+                    disabled={isRecovering || !recoveryTurnstileToken}
+                  >
                     <span>{isRecovering ? "Sending…" : "Send code"}</span>
                   </button>
                 </form>

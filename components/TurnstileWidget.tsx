@@ -1,15 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 type TurnstileWidgetProps = {
   action: string;
   onTokenChange: (token: string) => void;
-  /** Shown above the box; defaults to a generic human-verification label. */
-  label?: string;
   /**
-   * Bump this number to clear the box and require a fresh click. A Turnstile token
-   * is single use, so after one is spent on the server the visitor must tick again.
+   * Bump this number to re-run the challenge silently. A Turnstile token is single
+   * use, so once the server has spent one the widget must fetch a fresh token
+   * before the next attempt. Nothing is shown to the visitor for this.
    */
   resetSignal?: number;
 };
@@ -20,18 +19,13 @@ type TurnstileApi = {
     options: {
       sitekey: string;
       action?: string;
-      appearance?: "always" | "execute" | "interaction-only";
-      execution?: "render" | "execute";
-      size?: "normal" | "compact" | "flexible";
-      theme?: "light" | "dark" | "auto";
       callback: (token: string) => void;
       "expired-callback": () => void;
       "error-callback": () => void;
     },
   ) => string;
-  execute: (container: string | HTMLElement, options?: { action?: string }) => void;
-  remove: (widgetId: string) => void;
   reset: (widgetId?: string) => void;
+  remove: (widgetId: string) => void;
 };
 
 declare global {
@@ -39,8 +33,6 @@ declare global {
     turnstile?: TurnstileApi;
   }
 }
-
-type Phase = "idle" | "checking" | "verified" | "error";
 
 let turnstileScriptPromise: Promise<void> | null = null;
 
@@ -69,176 +61,85 @@ function loadTurnstileScript() {
   return turnstileScriptPromise;
 }
 
-function CheckIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="turnstile-check-icon">
-      <path d="m4 12.5 5 5L20 6.5" fill="none" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 /**
- * A deliberate "I am human" box.
+ * Cloudflare Turnstile, fully automatic.
  *
- * Turnstile's widget mode lives on the sitekey in the Cloudflare dashboard, not in
- * this component, so a Managed or Non-Interactive widget can solve silently and a
- * visitor never sees a checkbox. `appearance` and `execution` cannot force a
- * checkbox in those modes.
+ * The widget renders itself as soon as its form appears and solves the challenge
+ * on its own — the portal draws no box and asks the visitor to click nothing.
+ * Cloudflare decides what to show: in Managed mode a trusted visitor gets a silent
+ * pass, and a suspicious one gets Cloudflare's own prompt inside this frame.
  *
- * So the click is owned here: nothing is sent to Cloudflare until the visitor
- * presses the box, and the challenge then runs on that click. Trusted visitors get
- * an instant tick, suspicious ones get Cloudflare's own prompt in the same frame.
- * For a guaranteed Cloudflare checkbox, set the dashboard widget to Managed.
- *
- * Execution is "render" (not "execute") on purpose: with "execute" Cloudflare
- * mounts the widget but waits for an explicit turnstile.execute() call, which would
- * leave every click spinning forever.
+ * The token is single use, so `resetSignal` quietly re-runs the challenge after a
+ * spent token instead of letting the next attempt fail with a duplicate.
  */
-export function TurnstileWidget({
-  action,
-  onTokenChange,
-  label = "Verify you are human",
-  resetSignal = 0,
-}: TurnstileWidgetProps) {
+export function TurnstileWidget({ action, onTokenChange, resetSignal = 0 }: TurnstileWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
   const onTokenChangeRef = useRef(onTokenChange);
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-  const [phase, setPhase] = useState<Phase>("idle");
-  const [widgetVisible, setWidgetVisible] = useState(false);
-  const [errorText, setErrorText] = useState("");
 
-  // Keep the latest callback without re-rendering the widget on every parent render.
+  // Keep the newest callback without tearing the widget down on every parent render.
   useEffect(() => {
     onTokenChangeRef.current = onTokenChange;
   }, [onTokenChange]);
 
-  /** Tears the widget down so the next click builds a fresh challenge. */
-  const teardown = useCallback(() => {
-    if (widgetIdRef.current && window.turnstile) {
-      try {
-        window.turnstile.remove(widgetIdRef.current);
-      } catch {
-        // The widget may already be gone; nothing to clean up.
-      }
-    }
-    widgetIdRef.current = null;
-    setWidgetVisible(false);
-  }, []);
-
-  const startChallenge = useCallback(async () => {
-    if (!siteKey || !containerRef.current) return;
-    onTokenChangeRef.current("");
-    setErrorText("");
-
-    // A previous challenge is still mounted (retry after an error, or the token
-    // expired). Reset it in place so Cloudflare runs the challenge again.
-    if (widgetIdRef.current && window.turnstile) {
-      setPhase("checking");
-      try {
-        window.turnstile.reset(widgetIdRef.current);
-        return;
-      } catch {
-        teardown();
-      }
-    }
-
-    setWidgetVisible(true);
-    setPhase("checking");
+  /** Mounts the widget once; resolves to the new widget id when it did. */
+  const mountWidget = useCallback(async () => {
+    if (!siteKey || widgetIdRef.current || !containerRef.current) return;
     try {
       await loadTurnstileScript();
-      if (!window.turnstile || !containerRef.current) throw new Error("Turnstile did not initialise.");
+      if (!containerRef.current || !window.turnstile || widgetIdRef.current) return;
       widgetIdRef.current = window.turnstile.render(containerRef.current, {
         sitekey: siteKey,
         action,
-        appearance: "always",
-        execution: "render",
-        callback: (token: string) => {
-          onTokenChangeRef.current(token);
-          setPhase("verified");
-        },
-        "expired-callback": () => {
-          onTokenChangeRef.current("");
-          setPhase("idle");
-          setErrorText("Verification expired. Please click the box again.");
-        },
-        "error-callback": () => {
-          onTokenChangeRef.current("");
-          setPhase("error");
-          setErrorText("Verification failed. Click the box to try again.");
-        },
+        callback: (token: string) => onTokenChangeRef.current(token),
+        "expired-callback": () => onTokenChangeRef.current(""),
+        "error-callback": () => onTokenChangeRef.current(""),
       });
     } catch {
-      teardown();
-      setPhase("error");
-      setErrorText("Verification could not load. Check your connection and try again.");
+      onTokenChangeRef.current("");
     }
-  }, [action, siteKey, teardown]);
-
-  // A spent token cannot be reused, so the parent bumps resetSignal after each
-  // submit attempt and the visitor sees an unticked box again.
-  const lastResetSignal = useRef(resetSignal);
-  useEffect(() => {
-    if (lastResetSignal.current === resetSignal) return;
-    lastResetSignal.current = resetSignal;
-    teardown();
-    setPhase("idle");
-    setErrorText("");
-    onTokenChangeRef.current("");
-  }, [resetSignal, teardown]);
+  }, [action, siteKey]);
 
   useEffect(() => {
+    let cancelled = false;
+    if (!cancelled) void mountWidget();
+
     return () => {
+      cancelled = true;
       if (widgetIdRef.current && window.turnstile) {
         try {
           window.turnstile.remove(widgetIdRef.current);
         } catch {
-          // Unmount cleanup is best effort.
+          // The widget may already be gone.
         }
+        widgetIdRef.current = null;
       }
-      widgetIdRef.current = null;
       onTokenChangeRef.current("");
     };
-  }, []);
+  }, [mountWidget]);
+
+  // A spent token cannot be replayed, so ask Cloudflare for a new one quietly.
+  const lastResetSignal = useRef(resetSignal);
+  useEffect(() => {
+    if (lastResetSignal.current === resetSignal) return;
+    lastResetSignal.current = resetSignal;
+    onTokenChangeRef.current("");
+    if (widgetIdRef.current && window.turnstile) {
+      try {
+        window.turnstile.reset(widgetIdRef.current);
+        return;
+      } catch {
+        // Fall through to a fresh mount.
+      }
+    }
+    widgetIdRef.current = null;
+    void mountWidget();
+  }, [resetSignal, mountWidget]);
 
   if (!siteKey) {
     return <p className="turnstile-config-warning">Human verification is not configured yet.</p>;
   }
 
-  const verified = phase === "verified";
-
-  return (
-    <div className="turnstile-block">
-      <button
-        type="button"
-        className={`turnstile-box${verified ? " is-verified" : ""}${phase === "error" ? " is-error" : ""}`}
-        onClick={() => {
-          if (verified || phase === "checking") return;
-          void startChallenge();
-        }}
-        aria-describedby={errorText ? "turnstile-error" : undefined}
-        aria-pressed={verified}
-        aria-busy={phase === "checking"}
-      >
-        <span className="turnstile-check" aria-hidden="true">
-          {verified ? <CheckIcon /> : phase === "checking" ? <span className="turnstile-spinner" /> : null}
-        </span>
-        <span className="turnstile-box-label">{verified ? "Verified — you are human" : label}</span>
-        <span className="turnstile-brand" aria-hidden="true">
-          <span className="turnstile-brand-mark" />
-          Cloudflare
-        </span>
-      </button>
-
-      {/* Cloudflare injects its widget here. It stays collapsed until the visitor
-          clicks, so the form does not reserve a mystery gap. */}
-      <div className={`turnstile-shell${widgetVisible ? " is-active" : ""}`} ref={containerRef} />
-
-      {errorText && (
-        <p className="turnstile-config-warning" id="turnstile-error" role="status">
-          {errorText}
-        </p>
-      )}
-    </div>
-  );
+  return <div className="turnstile-shell" ref={containerRef} aria-label="Human verification" />;
 }
