@@ -19,23 +19,17 @@ production hostname `dodolaifaboruspecialboardingschoolportal.vercel.app` plus
 `TURNSTILE_EXPECTED_HOSTNAME` to the production hostname so tokens minted on
 another site are rejected.
 
-The visible checker appears only on registration and the initial
+Automatic verification runs only on registration and the initial
 password-recovery request; normal login, OTP verification, and password change
 remain unchanged.
 
-### The box the visitor clicks
+### Fully automatic
 
-`components/TurnstileWidget.tsx` draws its own "Verify you are human" row with a
-check square, and it does **not** contact Cloudflare until that row is pressed.
-On the click the Turnstile widget is rendered in place and the challenge runs,
-so a trusted visitor sees the tick straight away while a suspicious one gets
-Cloudflare's own prompt in the same frame. The shell collapses to zero height
-before the click, so the form does not reserve an empty gap.
-
-Why the mode still matters: the widget mode lives on the **sitekey** in the
-Cloudflare dashboard, not in the markup. `appearance` and `execution` are
-presentation only and cannot force a checkbox out of a Non-Interactive or
-Invisible widget. Managed is the mode that can show Cloudflare's checkbox.
+`components/TurnstileWidget.tsx` renders nothing but an empty frame and lets
+Cloudflare draw and solve the challenge inside it — the portal draws no checkbox
+and asks the visitor to click nothing. Cloudflare decides what appears: in Managed
+mode a trusted visitor gets a silent pass, and a suspicious one gets Cloudflare's
+own prompt in that frame. Nothing about the portal's own UI changes.
 
 ### What the server checks
 
@@ -49,8 +43,9 @@ Invisible widget. Managed is the mode that can show Cloudflare's checkbox.
 - a `hostname` mismatch when `TURNSTILE_EXPECTED_HOSTNAME` is set.
 
 A Turnstile token is single use, so both forms pass a `resetSignal` to the
-widget. After a token has been spent (even when the request failed) the box
-clears and the visitor ticks it again before retrying.
+widget. After a token has been spent (even when the request failed) the widget
+quietly asks Cloudflare for a fresh one, so a retry or "Resend code" never fails
+with a duplicate token. The visitor sees nothing.
 
 Run `npm run test:turnstile` to check these rules without a browser.
 
