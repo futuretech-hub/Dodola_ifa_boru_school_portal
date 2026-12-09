@@ -20,7 +20,8 @@ export async function proxy(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser();
   const pathname = request.nextUrl.pathname;
-  const protectedRoute = pathname.startsWith("/student") || pathname.startsWith("/teacher");
+  const protectedRoute =
+    pathname.startsWith("/student") || pathname.startsWith("/teacher") || pathname.startsWith("/super-admin");
   if (protectedRoute && !user) {
     const login = request.nextUrl.clone();
     login.pathname = "/";
@@ -29,4 +30,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/student/:path*", "/teacher/:path*"] };
+export const config = { matcher: ["/student/:path*", "/teacher/:path*", "/super-admin/:path*"] };

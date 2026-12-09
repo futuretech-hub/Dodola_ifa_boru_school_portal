@@ -345,7 +345,15 @@ export default function Home() {
           return;
         }
         const role = roleProfile?.role;
-        router.replace(role === "teacher" ? "/teacher/dashboard" : ["academic_leader", "school_director", "super_admin"].includes(role ?? "") ? "/admin" : "/student/dashboard");
+        router.replace(
+          role === "teacher"
+            ? "/teacher/dashboard"
+            : role === "super_admin"
+              ? "/super-admin"
+              : ["academic_leader", "school_director"].includes(role ?? "")
+                ? "/admin"
+                : "/student/dashboard",
+        );
       }
 
       setIsSubmitting(false);
