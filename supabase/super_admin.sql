@@ -364,6 +364,178 @@ revoke all on function public.set_teacher_approval(uuid, boolean, text) from ano
 grant execute on function public.set_teacher_approval(uuid, boolean, text) to authenticated;
 
 -- ===========================================================================
+-- 6b. Homeroom teachers admit students into their own class
+-- ===========================================================================
+-- A homeroom teacher owns the entry point for their class. Both actions share
+-- homeroom_section_for_application() so the approve and reject rules cannot drift.
+
+drop function if exists public.approve_student_application(uuid);
+drop function if exists public.deactivate_student(uuid);
+
+create or replace function public.homeroom_section_for_application(p_grade smallint, p_section text)
+returns uuid
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select section.id
+  from public.grade_sections section
+  join public.academic_years year on year.id = section.academic_year_id and year.is_current = true
+  join public.homeroom_assignments homeroom on homeroom.grade_section_id = section.id
+  where homeroom.teacher_id = auth.uid()
+    and section.grade = p_grade
+    and section.section = p_section
+    and section.is_active = true
+  limit 1;
+$$;
+revoke all on function public.homeroom_section_for_application(smallint, text) from anon, authenticated;
+
+create or replace function public.approve_student_application(
+  p_application_id uuid,
+  p_note text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_application public.student_applications;
+  v_section_id uuid;
+  v_year_id uuid;
+  v_name text;
+begin
+  if not public.is_teacher() then
+    raise exception 'Only a teacher can admit a student to a class.' using errcode = '42501';
+  end if;
+
+  select * into v_application
+  from public.student_applications
+  where id = p_application_id and status = 'pending';
+  if not found then
+    raise exception 'That registration request is not pending any more.' using errcode = 'P0002';
+  end if;
+
+  v_section_id := public.homeroom_section_for_application(v_application.grade, v_application.section);
+  if v_section_id is null then
+    raise exception 'You can only admit students who applied for your own homeroom class.' using errcode = '42501';
+  end if;
+
+  select academic_year_id into v_year_id from public.grade_sections where id = v_section_id;
+  select full_name into v_name from public.profiles where id = v_application.user_id;
+
+  update public.student_applications
+  set status = 'approved', reviewed_by = auth.uid(), reviewed_at = now(),
+      reviewer_note = p_note, updated_at = now()
+  where id = v_application.id;
+
+  update public.profiles
+  set account_status = 'active', updated_at = now()
+  where id = v_application.user_id and role = 'student';
+
+  insert into public.student_enrollments (student_id, academic_year_id, grade_section_id, status)
+  values (v_application.user_id, v_year_id, v_section_id, 'active')
+  on conflict (student_id, academic_year_id) do update
+    set grade_section_id = excluded.grade_section_id, status = 'active';
+
+  perform public.log_admin_action('admit_student', v_application.user_id, coalesce(v_name, v_application.full_name),
+    jsonb_build_object('grade', v_application.grade, 'section', v_application.section,
+                       'homeroom_section_id', v_section_id, 'note', p_note, 'by', 'homeroom_teacher'));
+
+  return jsonb_build_object('ok', true, 'status', 'approved');
+end;
+$$;
+revoke all on function public.approve_student_application(uuid, text) from anon;
+grant execute on function public.approve_student_application(uuid, text) to authenticated;
+
+create or replace function public.reject_student_application(
+  p_application_id uuid,
+  p_note text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_application public.student_applications;
+  v_section_id uuid;
+  v_name text;
+begin
+  if not public.is_teacher() then
+    raise exception 'Only a teacher can review a class registration.' using errcode = '42501';
+  end if;
+
+  select * into v_application
+  from public.student_applications
+  where id = p_application_id and status = 'pending';
+  if not found then
+    raise exception 'That registration request is not pending any more.' using errcode = 'P0002';
+  end if;
+
+  v_section_id := public.homeroom_section_for_application(v_application.grade, v_application.section);
+  if v_section_id is null then
+    raise exception 'You can only review students who applied for your own homeroom class.' using errcode = '42501';
+  end if;
+
+  select full_name into v_name from public.profiles where id = v_application.user_id;
+
+  update public.student_applications
+  set status = 'rejected', reviewed_by = auth.uid(), reviewed_at = now(),
+      reviewer_note = p_note, updated_at = now()
+  where id = v_application.id;
+
+  update public.profiles
+  set account_status = 'disabled', updated_at = now()
+  where id = v_application.user_id and role = 'student';
+
+  perform public.log_admin_action('reject_student_admission', v_application.user_id, coalesce(v_name, v_application.full_name),
+    jsonb_build_object('grade', v_application.grade, 'section', v_application.section, 'note', p_note, 'by', 'homeroom_teacher'));
+
+  return jsonb_build_object('ok', true, 'status', 'rejected');
+end;
+$$;
+revoke all on function public.reject_student_application(uuid, text) from anon;
+grant execute on function public.reject_student_application(uuid, text) to authenticated;
+
+create or replace function public.deactivate_student(p_student_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_name text;
+begin
+  if not exists (
+    select 1
+    from public.student_enrollments enrollment
+    join public.homeroom_assignments homeroom on homeroom.grade_section_id = enrollment.grade_section_id
+    where enrollment.student_id = p_student_id
+      and enrollment.status = 'active'
+      and homeroom.teacher_id = auth.uid()
+  ) then
+    raise exception 'You can only deactivate a student in your homeroom class' using errcode = '42501';
+  end if;
+
+  select full_name into v_name from public.profiles where id = p_student_id;
+
+  update public.profiles set account_status = 'disabled', updated_at = now()
+  where id = p_student_id and role = 'student';
+  update public.student_enrollments set status = 'withdrawn'
+  where student_id = p_student_id and status = 'active';
+
+  perform public.log_admin_action('withdraw_student', p_student_id, coalesce(v_name, 'Student'),
+    jsonb_build_object('by', 'homeroom_teacher'));
+
+  return jsonb_build_object('ok', true, 'status', 'withdrawn');
+end;
+$$;
+revoke all on function public.deactivate_student(uuid) from anon;
+grant execute on function public.deactivate_student(uuid) to authenticated;
+
+-- ===========================================================================
 -- 7. Super admin: create leaders, toggle accounts. Nothing else.
 -- ===========================================================================
 

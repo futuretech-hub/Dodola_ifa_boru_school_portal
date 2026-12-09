@@ -158,6 +158,12 @@ export default function AcademicLeadershipClient() {
     [studentApplications],
   );
 
+  /** Students a homeroom teacher admitted, most recent first. */
+  const admittedStudents = useMemo(
+    () => studentApplications.filter((application) => application.status === "approved"),
+    [studentApplications],
+  );
+
   const recoveryEmailOf = (userId: string) =>
     people.find((person) => person.id === userId)?.recovery_email ?? "";
 
@@ -461,6 +467,7 @@ export default function AcademicLeadershipClient() {
 
               <section className="dashboard-panel table-panel">
                 <div className="portal-list">
+                  {admittedStudents.length > 0 && <p className="admissions-note">{admittedStudents.length} student{admittedStudents.length === 1 ? "" : "s"} already admitted by homeroom teachers. You can still review or override them here.</p>}
                   {pendingStudents.length ? pendingStudents.map((application) => (
                     <div className="portal-list-row" key={application.user_id}>
                       <div>
@@ -479,6 +486,26 @@ export default function AcademicLeadershipClient() {
                   )) : <p className="empty-dashboard-state">No student registration is waiting.</p>}
                 </div>
               </section>
+
+              {admittedStudents.length > 0 && (
+                <section className="dashboard-panel table-panel">
+                  <h2>Already admitted by homeroom teachers</h2>
+                  <div className="portal-list">
+                    {admittedStudents.slice(0, 20).map((application) => (
+                      <div className="portal-list-row" key={application.user_id}>
+                        <div>
+                          <strong>{application.full_name}</strong>
+                          <span>Grade {application.grade}{application.section} · {application.gender} · {recoveryEmailOf(application.user_id) || "no recovery email"}</span>
+                        </div>
+                        <span className="status-pill status-present">approved</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="admissions-note">
+                    Homeroom teachers admit students by default. If a class has no homeroom teacher, approve it here instead.
+                  </p>
+                </section>
+              )}
             </div>
           )}
 

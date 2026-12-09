@@ -100,11 +100,12 @@ export default function TeacherDashboard() {
   if (loading) return <main className="dashboard-shell"><p className="dashboard-loading">Loading your teacher workspace…</p></main>;
   if (error) return <main className="dashboard-shell"><section className="dashboard-message-card"><Image src="/images/school-logo.png" alt="Dodola Ifa Boru School" width={86} height={86} /><h1>Teacher portal unavailable</h1><p>{error}</p><button className="dashboard-button" onClick={signOut} type="button">Return to login</button></section></main>;
 
-  return <main className="dashboard-shell portal-dashboard-shell"><div className="student-portal-layout teacher-portal-layout"><aside className={`student-sidebar teacher-sidebar${drawerOpen ? " is-open" : ""}`}><div className="sidebar-brand"><Image src="/images/school-logo.png" alt="Dodola Ifa Boru School" width={52} height={52} /><div><strong>Dodola Ifa Boru</strong><span>Teacher portal</span></div></div><nav className="sidebar-nav" aria-label="Teacher portal menu"><p className="sidebar-label">Teacher workspace</p>{menu.map((item) => <button className={`sidebar-nav-item${active === item.id ? " is-active" : ""}`} key={item.id} type="button" aria-current={active === item.id ? "page" : undefined} onClick={() => select(item.id)}><span className="sidebar-icon">{item.icon}</span><span>{item.label}</span></button>)}</nav><div className="sidebar-bottom"><div className="sidebar-help-card"><span className="sidebar-help-icon">?</span><div><strong>Need help?</strong><span>Contact the school office.</span></div></div></div></aside>{drawerOpen && <button className="sidebar-overlay" type="button" aria-label="Close teacher menu" onClick={() => setDrawerOpen(false)} />}<div className="student-main-area teacher-main-area"><header className="student-topbar"><button className="mobile-menu-button" type="button" aria-label="Open teacher menu" aria-expanded={drawerOpen} onClick={() => setDrawerOpen((open) => !open)}><span /><span /><span /></button><div className="topbar-heading"><p className="dashboard-eyebrow">Teacher workspace</p><h1>{current.label}</h1></div><ProfileMenu name={name} onProfile={() => select("profile")} onSignOut={signOut} /></header>{active === "overview" && <Overview name={name} teaching={teaching} students={students} assignments={assignments} requests={requests} submissions={submissions} onNavigate={select} />}{active === "classes" && <Classes teaching={teaching} />}{active === "students" && <Students students={students} onSaved={load} />} {active === "admissions" && <Admissions requests={requests} onSaved={load} />}{active === "attendance" && <Attendance teaching={teaching} homeroomSections={homeroomSections} students={students} sessions={sessions} onSaved={load} />}{active === "assignments" && <AssignmentManager teaching={teaching} assignments={assignments} submissions={submissions} students={students} onSaved={load} />}{active === "grades" && <GradeManager teaching={teaching} students={students} grades={grades} subjectNames={subjectNames} homeroomSections={homeroomSections} onSaved={load} />} {active === "materials" && <MaterialManager teaching={teaching} materials={materials} subjectNames={subjectNames} onSaved={load} />}{active === "announcements" && <AnnouncementManager />}{active === "profile" && <Profile name={name} teaching={teaching} />}</div></div></main>;
+  return <main className="dashboard-shell portal-dashboard-shell"><div className="student-portal-layout teacher-portal-layout"><aside className={`student-sidebar teacher-sidebar${drawerOpen ? " is-open" : ""}`}><div className="sidebar-brand"><Image src="/images/school-logo.png" alt="Dodola Ifa Boru School" width={52} height={52} /><div><strong>Dodola Ifa Boru</strong><span>Teacher portal</span></div></div><nav className="sidebar-nav" aria-label="Teacher portal menu"><p className="sidebar-label">Teacher workspace</p>{menu.map((item) => <button className={`sidebar-nav-item${active === item.id ? " is-active" : ""}`} key={item.id} type="button" aria-current={active === item.id ? "page" : undefined} onClick={() => select(item.id)}><span className="sidebar-icon">{item.icon}</span><span>{item.label}</span></button>)}</nav><div className="sidebar-bottom"><div className="sidebar-help-card"><span className="sidebar-help-icon">?</span><div><strong>Need help?</strong><span>Contact the school office.</span></div></div></div></aside>{drawerOpen && <button className="sidebar-overlay" type="button" aria-label="Close teacher menu" onClick={() => setDrawerOpen(false)} />}<div className="student-main-area teacher-main-area"><header className="student-topbar"><button className="mobile-menu-button" type="button" aria-label="Open teacher menu" aria-expanded={drawerOpen} onClick={() => setDrawerOpen((open) => !open)}><span /><span /><span /></button><div className="topbar-heading"><p className="dashboard-eyebrow">Teacher workspace</p><h1>{current.label}</h1></div><ProfileMenu name={name} onProfile={() => select("profile")} onSignOut={signOut} /></header>{active === "overview" && <Overview name={name} teaching={teaching} homeroomSections={homeroomSections} students={students} assignments={assignments} requests={requests} submissions={submissions} onNavigate={select} />}{active === "classes" && <Classes teaching={teaching} />}{active === "students" && <Students students={students} onSaved={load} />} {active === "admissions" && <Admissions requests={requests} homeroomSections={homeroomSections} onSaved={load} />}{active === "attendance" && <Attendance teaching={teaching} homeroomSections={homeroomSections} students={students} sessions={sessions} onSaved={load} />}{active === "assignments" && <AssignmentManager teaching={teaching} assignments={assignments} submissions={submissions} students={students} onSaved={load} />}{active === "grades" && <GradeManager teaching={teaching} students={students} grades={grades} subjectNames={subjectNames} homeroomSections={homeroomSections} onSaved={load} />} {active === "materials" && <MaterialManager teaching={teaching} materials={materials} subjectNames={subjectNames} onSaved={load} />}{active === "announcements" && <AnnouncementManager />}{active === "profile" && <Profile name={name} teaching={teaching} />}</div></div></main>;
 }
 
 function Shell({ title, intro, children }: { title: string; intro: string; children: React.ReactNode }) { return <div className="dashboard-content-wrap teacher-content-wrap"><section className="dashboard-welcome dashboard-welcome-compact"><div><p className="dashboard-eyebrow">Teacher portal</p><h2>{title}</h2><p>{intro}</p></div></section>{children}</div>; }
-function Overview({ name, teaching, students, assignments, requests, submissions, onNavigate }: { name: string; teaching: Teaching[]; students: Student[]; assignments: Assignment[]; requests: RegistrationRequest[]; submissions: Submission[]; onNavigate: (section: Section) => void }) { const [now] = useState(() => Date.now()); const pendingAdmissions = requests.length; const ungradedSubmissions = submissions.filter((submission) => submission.score === null).length; const overdueAssignments = assignments.filter((assignment) => assignment.due_at && new Date(assignment.due_at).getTime() < now).length; return <Shell title={`Welcome, ${name.split(" ")[0]}`} intro="Manage Mathematics, Grade 11A homeroom, attendance, assignments, and grades from one place."><section className="teacher-summary-grid"><article className="dashboard-stat-card dashboard-stat-card-accent"><span className="stat-label">Teaching classes</span><strong>{teaching.length}</strong><span>Assigned groups</span></article><article className="dashboard-stat-card"><span className="stat-label">Students</span><strong>{students.length}</strong><span>Active enrollments</span></article><article className="dashboard-stat-card"><span className="stat-label">Assignments</span><strong>{assignments.length}</strong><span>Published classwork</span></article></section><section className="teacher-panel"><p className="dashboard-eyebrow">Needs attention</p><h2>Keep the teaching queue moving</h2><div className="teacher-attention-grid"><article className="attention-card"><span>Pending admissions</span><strong>{pendingAdmissions}</strong><span>Registration requests waiting for review</span><button type="button" onClick={() => onNavigate("admissions")}>Review admissions</button></article><article className="attention-card"><span>Ungraded submissions</span><strong>{ungradedSubmissions}</strong><span>Student submissions without a score</span><button type="button" onClick={() => onNavigate("assignments")}>Open submissions</button></article><article className="attention-card"><span>Past-due assignments</span><strong>{overdueAssignments}</strong><span>Published work past its due date</span><button type="button" onClick={() => onNavigate("assignments")}>View assignments</button></article></div></section><section className="teacher-panel"><p className="dashboard-eyebrow">Responsibilities</p><h2>Teaching and homeroom classes</h2><div className="teacher-assignment-list">{teaching.map((item) => <article className="teacher-assignment-item" key={item.id}><div className="teacher-assignment-icon">M</div><div><strong>{item.subject}</strong><span>Grade {item.grade} · Section {item.section}</span></div><span className="homeroom-pill">Class tools</span></article>)}</div></section></Shell>; }
+function Overview({ name, teaching, homeroomSections, students, assignments, requests, submissions, onNavigate }: { name: string; teaching: Teaching[]; homeroomSections: GradeSectionOption[]; students: Student[]; assignments: Assignment[]; requests: RegistrationRequest[]; submissions: Submission[]; onNavigate: (section: Section) => void }) { const [now] = useState(() => Date.now()); const homeroomKeys = new Set(homeroomSections.map((section) => `${section.grade}${section.section}`));
+  const pendingAdmissions = requests.filter((request) => homeroomKeys.has(`${request.grade}${request.section}`)).length; const ungradedSubmissions = submissions.filter((submission) => submission.score === null).length; const overdueAssignments = assignments.filter((assignment) => assignment.due_at && new Date(assignment.due_at).getTime() < now).length; return <Shell title={`Welcome, ${name.split(" ")[0]}`} intro="Manage Mathematics, Grade 11A homeroom, attendance, assignments, and grades from one place."><section className="teacher-summary-grid"><article className="dashboard-stat-card dashboard-stat-card-accent"><span className="stat-label">Teaching classes</span><strong>{teaching.length}</strong><span>Assigned groups</span></article><article className="dashboard-stat-card"><span className="stat-label">Students</span><strong>{students.length}</strong><span>Active enrollments</span></article><article className="dashboard-stat-card"><span className="stat-label">Assignments</span><strong>{assignments.length}</strong><span>Published classwork</span></article></section><section className="teacher-panel"><p className="dashboard-eyebrow">Needs attention</p><h2>Keep the teaching queue moving</h2><div className="teacher-attention-grid"><article className="attention-card"><span>Pending admissions</span><strong>{pendingAdmissions}</strong><span>Registration requests waiting for review</span><button type="button" onClick={() => onNavigate("admissions")}>Review admissions</button></article><article className="attention-card"><span>Ungraded submissions</span><strong>{ungradedSubmissions}</strong><span>Student submissions without a score</span><button type="button" onClick={() => onNavigate("assignments")}>Open submissions</button></article><article className="attention-card"><span>Past-due assignments</span><strong>{overdueAssignments}</strong><span>Published work past its due date</span><button type="button" onClick={() => onNavigate("assignments")}>View assignments</button></article></div></section><section className="teacher-panel"><p className="dashboard-eyebrow">Responsibilities</p><h2>Teaching and homeroom classes</h2><div className="teacher-assignment-list">{teaching.map((item) => <article className="teacher-assignment-item" key={item.id}><div className="teacher-assignment-icon">M</div><div><strong>{item.subject}</strong><span>Grade {item.grade} · Section {item.section}</span></div><span className="homeroom-pill">Class tools</span></article>)}</div></section></Shell>; }
 function Classes({ teaching }: { teaching: Teaching[] }) { return <Shell title="My Classes" intro="Your assigned subjects and class groups."><div className="assignment-grid">{teaching.map((item) => <article className="dashboard-panel" key={item.id}><p className="dashboard-eyebrow">{item.subject}</p><h2>Grade {item.grade}{item.section}</h2><p>Use Attendance, Assignments, and Grades to manage this class.</p></article>)}</div></Shell>; }
 function Students({ students, onSaved }: { students: Student[]; onSaved: () => void }) {
   const [selected, setSelected] = useState<Student | null>(null);
@@ -118,7 +119,116 @@ function Students({ students, onSaved }: { students: Student[]; onSaved: () => v
   };
   return <><Shell title="Students" intro="Students enrolled in your assigned classes. Deactivation withdraws a student without deleting their records."><div className="dashboard-panel table-panel"><div className="portal-list">{students.length ? students.map((student, i) => <div className="portal-list-row" key={student.id}><div><strong>{i + 1}. {student.full_name}</strong><span>Account: {student.account_status}</span></div><div className="request-actions"><span className={`status-pill ${student.account_status === "active" ? "status-present" : "status-absent"}`}>{student.account_status}</span>{student.account_status === "active" && <button className="dashboard-outline-button danger-button" type="button" onClick={() => setSelected(student)}>Deactivate</button>}</div></div>) : <p className="empty-dashboard-state">No active students yet.</p>}</div>{message && <small className="form-feedback" role="status">{message}</small>}</div></Shell><PortalDialog open={Boolean(selected)} title={`Deactivate ${selected?.full_name ?? "student"}?`} description="This withdraws the active enrollment and disables portal access, but preserves grades, attendance, assignments, and submissions." confirmLabel="Deactivate student" tone="danger" onCancel={() => setSelected(null)} onConfirm={() => void deactivate()} /></>;
 }
-function Admissions({ requests, onSaved }: { requests: RegistrationRequest[]; onSaved: () => void }) { const [message, setMessage] = useState(""); const approve = async (request: RegistrationRequest) => { const result = await supabase.rpc("approve_student_application", { p_application_id: request.id }); setMessage(result.error ? result.error.message : `${request.full_name} was approved and enrolled in your homeroom class.`); if (!result.error) onSaved(); }; return <Shell title="Admissions" intro="Review pending registration requests for your homeroom class. Approval activates the student account and creates the class enrollment."><div className="dashboard-panel table-panel"><div className="portal-list">{requests.length ? requests.map((request) => <div className="portal-list-row" key={request.id}><div><strong>{request.full_name}</strong><span>{request.gender} · Grade {request.grade}{request.section} · Requested {new Date(request.created_at).toLocaleDateString()}</span></div><button className="dashboard-button compact-button" type="button" onClick={() => void approve(request)}>Approve</button></div>) : <p className="empty-dashboard-state">There are no pending registration requests for your homeroom class.</p>}</div>{message && <small className="form-feedback">{message}</small>}</div></Shell>; }
+function Admissions({ requests, homeroomSections, onSaved }: { requests: RegistrationRequest[]; homeroomSections: GradeSectionOption[]; onSaved: () => void }) {
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState("");
+  const [decision, setDecision] = useState<{ request: RegistrationRequest; action: "approve" | "reject" } | null>(null);
+  const [note, setNote] = useState("");
+
+  // Only registrations for a class this teacher is the homeroom teacher of.
+  // The database enforces the same rule; filtering here stops the list lying.
+  const homeroomKeys = new Set(homeroomSections.map((section) => `${section.grade}${section.section}`));
+  const mine = requests.filter((request) => homeroomKeys.has(`${request.grade}${request.section}`));
+  const others = requests.filter((request) => !homeroomKeys.has(`${request.grade}${request.section}`));
+
+  const decide = async () => {
+    if (!decision) return;
+    const { request, action } = decision;
+    setBusyId(request.id);
+    setMessage("");
+    setError("");
+    const rpcName = action === "approve" ? "approve_student_application" : "reject_student_application";
+    const result = await supabase.rpc(rpcName, { p_application_id: request.id, p_note: note.trim() || null });
+    setBusyId("");
+    setDecision(null);
+    setNote("");
+    if (result.error) {
+      setError(result.error.message);
+      return;
+    }
+    setMessage(
+      action === "approve"
+        ? `${request.full_name} was admitted to Grade ${request.grade}${request.section} and can sign in now.`
+        : `${request.full_name} was not admitted. The decision is recorded.`,
+    );
+    onSaved();
+  };
+
+  const homeroomLabel = homeroomSections.length
+    ? homeroomSections.map((section) => `Grade ${section.grade}${section.section}`).join(", ")
+    : "";
+
+  return (
+    <>
+      <Shell
+        title="Admissions"
+        intro={
+          homeroomSections.length
+            ? `Registration requests for your homeroom class${homeroomSections.length > 1 ? "es" : ""}: ${homeroomLabel}. Approving activates the student account and enrolls them in that class.`
+            : "You are not a homeroom teacher yet, so you have no class to admit students into. An academic leader assigns homeroom teachers."
+        }
+      >
+        <div className="dashboard-panel table-panel">
+          <div className="portal-list">
+            {mine.length ? mine.map((request) => (
+              <div className="portal-list-row" key={request.id}>
+                <div>
+                  <strong>{request.full_name}</strong>
+                  <span>{request.gender} · Grade {request.grade}{request.section} · Requested {new Date(request.created_at).toLocaleDateString()}</span>
+                </div>
+                <div className="request-actions">
+                  <span className="status-pill status-pending">pending</span>
+                  <button className="dashboard-button compact-button" type="button" disabled={busyId === request.id} onClick={() => setDecision({ request, action: "approve" })}>
+                    Approve
+                  </button>
+                  <button className="dashboard-outline-button danger-button" type="button" disabled={busyId === request.id} onClick={() => setDecision({ request, action: "reject" })}>
+                    Reject
+                  </button>
+                </div>
+              </div>
+            )) : (
+              <p className="empty-dashboard-state">
+                {homeroomSections.length
+                  ? "No pending registration for your homeroom class right now."
+                  : "No homeroom class is assigned to you yet."}
+              </p>
+            )}
+          </div>
+          {message && <small className="form-feedback" role="status">{message}</small>}
+          {error && <small className="form-feedback is-error" role="alert">{error}</small>}
+          {others.length > 0 && (
+            <p className="admissions-note">
+              {others.length} other registration{others.length === 1 ? "" : "s"} are waiting for their own homeroom teacher.
+              They are not yours to review.
+            </p>
+          )}
+        </div>
+      </Shell>
+
+      <PortalDialog
+        open={Boolean(decision)}
+        title={decision?.action === "approve" ? `Admit ${decision?.request.full_name ?? "this student"}?` : `Reject ${decision?.request.full_name ?? "this student"}?`}
+        description={
+          decision?.action === "approve"
+            ? `They are enrolled in Grade ${decision?.request.grade ?? ""}${decision?.request.section ?? ""} and can sign in immediately.`
+            : "Their account is disabled. The request stays on record, so an academic leader can still review it."
+        }
+        confirmLabel={decision?.action === "approve" ? "Admit student" : "Reject request"}
+        tone={decision?.action === "approve" ? "default" : "danger"}
+        onCancel={() => { setDecision(null); setNote(""); }}
+        onConfirm={() => void decide()}
+      >
+        <div className="portal-dialog-form">
+          <label>
+            {decision?.action === "approve" ? "Note to keep on record (optional)" : "Reason (optional)"}
+            <textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Recorded with your decision" />
+          </label>
+        </div>
+      </PortalDialog>
+    </>
+  );
+}
 
 function Attendance({ teaching, homeroomSections, students, sessions, onSaved }: { teaching: Teaching[]; homeroomSections: GradeSectionOption[]; students: Student[]; sessions: Session[]; onSaved: () => void }) {
   const sectionOptions = [...new Map([...teaching.map((item) => ({ id: item.sectionId, grade: item.grade, section: item.section, label: `${item.subject} · Grade ${item.grade}${item.section}` })), ...homeroomSections.map((item) => ({ ...item, label: `Homeroom · Grade ${item.grade}${item.section}` }))].map((item) => [item.id, item])).values()];

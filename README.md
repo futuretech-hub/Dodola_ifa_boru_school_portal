@@ -72,10 +72,12 @@ select public.bootstrap_super_admin('Your Exact Full Name');
 The portal has four roles: **student**, **teacher**, **academic_leader** and
 **super_admin**.
 
-- Students register on the landing page.
+- Students register on the landing page. The **homeroom teacher of the class they
+  applied for** admits them, from `/teacher/dashboard` → Admissions; an academic
+  leader or super admin can also approve them from `/admin`.
 - Teachers register at **`/teacher_registration`** and are approved by an academic leader.
-- Academic leaders run `/admin`: approve teachers and students, assign homerooms and
-  subjects, and build the timetable.
+- Academic leaders run `/admin`: approve teachers and any student a homeroom teacher
+  has not handled, assign homerooms and subjects, and build the timetable.
 - Super admins run `/super-admin`: create academic leader accounts, enable or disable
   any account, approve anyone who is stuck, publish announcements, read the audit log.
   They cannot change roles.
