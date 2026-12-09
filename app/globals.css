@@ -2812,3 +2812,21 @@ html[data-theme="dark"] .super-warning code { background: #1b3150; color: #bcd9f
   .teacher-registration-page .auth-stage { grid-template-columns: minmax(0, 1fr); }
   .teacher-registration-hero { min-height: 220px; }
 }
+
+/* Homeroom admissions: show clearly that other classes' requests are not yours. */
+.admissions-note {
+  margin: 12px 0 0;
+  padding: 10px 14px;
+  border-left: 3px solid #c98a1a;
+  border-radius: 8px;
+  background: #fff8e9;
+  color: #6b4a00;
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+html[data-theme="dark"] .admissions-note {
+  border-left-color: #f0b53f;
+  background: #33280f;
+  color: #ffd88a;
+}

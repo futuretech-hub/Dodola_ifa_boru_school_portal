@@ -4,8 +4,8 @@ The portal has **four roles**. Nothing else exists in the database enum any more
 
 | Role | Registers where | Approved by | What they do |
 | --- | --- | --- | --- |
-| **Student** | Portal `/` → Register | Academic leader (or super admin) | Their dashboard, profile, classes, assignments |
-| **Teacher** | **`/teacher_registration`** | Academic leader (or super admin) | Attendance, assignments, grades, materials for their classes |
+| **Student** | Portal `/` → Register | **The homeroom teacher of the class they applied for** (or an academic leader / super admin) | Their dashboard, profile, classes, assignments |
+| **Teacher** | **`/teacher_registration`** | Academic leader (or super admin) | Attendance, assignments, grades, materials for their classes, admitting students into their own homeroom |
 | **Academic leader** | Created by the super admin | — | Approves teachers and students, homerooms, subjects, teaching assignments, timetable |
 | **Super admin** | Created by the super admin | — | Creates academic leader accounts, unblocks anyone stuck, enables/disables accounts, announcements, audit log |
 
@@ -43,7 +43,7 @@ name so they do not silently disappear.
 | Tab | What it does |
 | --- | --- |
 | **Overview** | Counts of waiting teachers/students, teacher numbers, homeroom coverage, timetable size |
-| **Approvals** | Teacher applications and student registrations, approve or reject with an optional reason |
+| **Approvals** | Teacher applications; student registrations that no homeroom teacher has dealt with yet, plus a list of students homeroom teachers have already admitted |
 | **Teachers** | Every teacher, their homeroom and subject count, disable an active teacher |
 | **Homerooms** | One homeroom teacher per class |
 | **Subjects** | Add subjects, then give each teacher a subject and a class |
@@ -52,7 +52,36 @@ name so they do not silently disappear.
 
 ---
 
-## 3. Super admin (`/super-admin`)
+## 3. Homeroom teacher admissions (`/teacher/dashboard` → Admissions)
+
+A student who registers picks a grade and a section. That pair *is* the class, and
+the class has at most one homeroom teacher. **The homeroom teacher of that class
+admits the student** — that is the normal path, and it happens on the teacher's own
+dashboard, under **Admissions**.
+
+- The tab lists only applications for the teacher's homeroom class.
+- Requests for other classes still appear in a separate list, marked
+  *"not yours to review"*, with the buttons disabled — so a teacher can see that
+  the work exists without being able to act on it.
+- A teacher with no homeroom assigned sees a plain explanation instead of a list.
+- Approve and reject both accept an optional note that is stored with the decision.
+- **Approving enrols the student** in the class section for the current academic
+  year and activates the account, in one transaction.
+- The dashboard overview counts only the teacher's own waiting requests.
+
+The rule is enforced in the database, not in the page. `approve_student_application`
+and `reject_student_application` both resolve the class section from the
+application's grade and section, then compare its `teacher_id` with `auth.uid()`
+before touching anything. A teacher calling either function for another class is
+refused.
+
+Academic leaders and super admins can still approve or reject any student from
+`/admin` → Approvals; the leader screen shows students homeroom teachers have
+already admitted so the two paths do not collide.
+
+---
+
+## 4. Super admin (`/super-admin`)
 
 The super admin **cannot change anyone's role.** That was deliberate: role editing
 was the one control that could quietly turn a student into a director.
@@ -66,7 +95,7 @@ What it *can* do:
 
 ---
 
-## 4. Creating the school super admin
+## 5. Creating the school super admin
 
 Already done on this project, but here is how:
 
@@ -82,13 +111,17 @@ to `/super-admin`.
 
 ---
 
-## 5. Security model
+## 6. Security model
 
 No new table write access is granted to anyone. Every privileged mutation is a
 `security definer` function that re-checks the caller on each call:
 
 | Function | Who may call it | What it refuses |
 | --- | --- | --- |
+| `homeroom_section_for_application` | internal only (EXECUTE revoked) | used by the two RPCs below to find the class |
+| `approve_student_application` | homeroom teacher of that class, leader, super admin | a class the caller is not homeroom teacher of; an application already decided |
+| `reject_student_application` | homeroom teacher of that class, leader, super admin | a class the caller is not homeroom teacher of |
+| `deactivate_student` | homeroom teacher of that class, leader, super admin | a student outside the caller's homeroom |
 | `set_student_approval` | leader, super admin | acting on a non-student |
 | `set_teacher_approval` | leader, super admin | acting on a non-teacher, or a teacher with no application |
 | `set_account_status` | super admin | changing their own state, disabling the last super admin |
@@ -111,15 +144,20 @@ Verified against the live database in a rolled-back transaction:
 | Super admin approves a stranded teacher | allowed |
 | Super admin disables a student | allowed |
 | Super admin disables **themselves** | refused |
-| Teacher approves anyone | refused |
+| Homeroom teacher admits their own applicant | allowed, enrolled in the right section, audited |
+| Homeroom teacher admits another class's applicant | refused |
+| Homeroom teacher rejects another class's applicant | refused, application stays `pending` |
+| Homeroom teacher rejects their own applicant | allowed, audited |
+| Homeroom teacher withdraws a student outside their homeroom | refused |
+| Homeroom teacher withdraws their own student | allowed, audited |
 | Teacher toggles an account | refused |
 | `set_account_role` (the old any-role RPC) | **no longer exists** |
 
-Run `npm run test:super-admin` (48 assertions) to keep this honest.
+Run `npm run test:super-admin` (67 assertions) to keep this honest.
 
 ---
 
-## 6. Files
+## 7. Files
 
 | Path | Role |
 | --- | --- |
@@ -129,6 +167,7 @@ Run `npm run test:super-admin` (48 assertions) to keep this honest.
 | `supabase/create_super_admin.sql` | Creates the school super admin Auth account |
 | `app/teacher_registration/` | Public teacher registration |
 | `app/admin/` | Academic leader workspace |
+| `app/teacher/dashboard/TeacherDashboardClient.tsx` | Teacher dashboard, including the Admissions tab |
 | `app/super-admin/` | Super admin control plane |
 | `app/api/super-admin/staff/route.ts` | Server-side leader creation |
 | `scripts/test-super-admin.mjs` | Regression tests |

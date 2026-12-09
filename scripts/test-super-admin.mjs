@@ -39,6 +39,7 @@ const staffRoute = readFileSync("app/api/super-admin/staff/route.ts", "utf8");
 const guard = readFileSync("lib/auth/guards.ts", "utf8");
 const login = readFileSync("app/page.tsx", "utf8");
 const proxy = readFileSync("proxy.ts", "utf8");
+const teacherClient = readFileSync("app/teacher/dashboard/TeacherDashboardClient.tsx", "utf8");
 
 console.log("\nExactly four roles, the removed ones are gone");
 check("the role list has four entries", /APP_ROLES = \["student", "teacher", "academic_leader", "super_admin"\]/.test(roles));
@@ -90,6 +91,29 @@ check("it collects the recovery email", teacherPage.includes('name="email"'));
 check("it requires human verification", teacherPage.includes("TurnstileWidget") && teacherPage.includes('action="teacher-registration"'));
 check("the sign-in page links to it", login.includes('href="/teacher_registration"'));
 check("the review table is RLS-protected from other applicants", sql.includes("using (user_id = auth.uid())"));
+
+console.log("\nHomeroom teachers admit their own class");
+check("an approve RPC exists", sql.includes("create or replace function public.approve_student_application"));
+check("a reject RPC exists", sql.includes("create or replace function public.reject_student_application"));
+check("both share one homeroom guard", sql.includes("public.homeroom_section_for_application(") && (sql.match(/homeroom_section_for_application\(v_application\.grade, v_application\.section\)/g) ?? []).length >= 2);
+check("the guard checks homeroom ownership", sql.includes("homeroom.teacher_id = auth.uid()"));
+check("approval refuses another class", sql.includes("You can only admit students who applied for your own homeroom class"));
+check("rejection refuses another class", sql.includes("You can only review students who applied for your own homeroom class"));
+check("approval enrolls the student", sql.includes("insert into public.student_enrollments (student_id, academic_year_id, grade_section_id, status)"));
+check("approval is audited", sql.includes("'admit_student'"));
+check("rejection is audited", sql.includes("'reject_student_admission'"));
+check("withdrawal is audited", sql.includes("'withdraw_student'"));
+check("an outsider cannot use it", sql.includes("Only a teacher can admit a student to a class"));
+
+console.log("\nThe teacher page tells the truth about whose requests they are");
+check("the page filters to the teacher's homeroom", teacherClient.includes("homeroomKeys.has(`${request.grade}${request.section}`)"));
+check("other classes are not offered for review", teacherClient.includes("They are not yours to review"));
+check("the page calls the approve RPC", teacherClient.includes('"approve_student_application"'));
+check("the page calls the reject RPC", teacherClient.includes('"reject_student_application"'));
+check("the page explains when no homeroom is assigned", teacherClient.includes("You are not a homeroom teacher yet"));
+check("the overview counts only my homeroom requests", /pendingAdmissions = requests\.filter/.test(teacherClient));
+check("the old broken global count is gone", !teacherClient.includes("const pendingAdmissions = requests.length"));
+check("the deactivate RPC is still wired", teacherClient.includes('rpc("deactivate_student"'));
 
 console.log("\nRouting and guards");
 check("super admins land on /super-admin", roles.includes('case "super_admin":') && roles.includes('return "/super-admin"'));
