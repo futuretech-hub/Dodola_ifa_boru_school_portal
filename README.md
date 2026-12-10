@@ -78,9 +78,10 @@ The portal has four roles: **student**, **teacher**, **academic_leader** and
 - Teachers register at **`/teacher_registration`** and are approved by an academic leader.
 - Academic leaders run `/admin`: approve teachers and any student a homeroom teacher
   has not handled, assign homerooms and subjects, and build the timetable.
-- Super admins run `/super-admin`: create academic leader accounts, enable or disable
-  any account, approve anyone who is stuck, publish announcements, read the audit log.
-  They cannot change roles.
+- Super admins run `/super-admin`, in the same sidebar shell as the other portals:
+  create academic leader accounts, enable or disable any account, approve anyone who
+  is stuck, publish announcements (all students, a grade or a class), read and export
+  the audit log, and download the school's records as CSV. They cannot change roles.
 
 Full model and security notes: [`docs/SUPER_ADMIN.md`](docs/SUPER_ADMIN.md).
 

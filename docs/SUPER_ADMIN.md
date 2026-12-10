@@ -86,12 +86,29 @@ already admitted so the two paths do not collide.
 The super admin **cannot change anyone's role.** That was deliberate: role editing
 was the one control that could quietly turn a student into a director.
 
-What it *can* do:
+The workspace uses the **same shell as the student and teacher portals**: the school
+logo and brand at the top of a persistent sidebar, the same nav items with their
+icons, the same top bar, the same profile menu, and the same hamburger drawer that
+takes over below 1050px. The Academic leadership shortcut that used to sit in this
+sidebar has been removed — leaders have their own workspace at `/admin`, and the
+super admin does not need to walk into it.
 
-- **Create** an `academic_leader` or another `super_admin` account.
-- **Enable or disable** any account.
-- **Approve anyone who is stuck**, of either kind, from the Approvals tab.
-- Publish announcements, read the audit log, see every number in the portal.
+What it *can* do, and where:
+
+| Section | What is interactive |
+| --- | --- |
+| **Overview** | Clickable summary cards jump to their section; attention cards open Approvals, All accounts or Announcements; last five audit events with a shortcut into the log |
+| **Approvals** | Search and filter by kind, quick cards that set the filter, approve or reject with a note and a confirmation, recently decided history |
+| **Staff accounts** | Create an `academic_leader` or another `super_admin`, copy the one-time sign-in details, see every leader and super admin |
+| **All accounts** | Search, filter by role and status, sort, enable or disable with a confirmation, export the filtered list as CSV |
+| **Announcements** | Publish or save a draft for all students, one grade or one class; publish, unpublish or delete with a confirmation |
+| **Audit log** | Search, filter by action, open a row to read the stored detail, export as CSV |
+| **Data & exports** | Four CSV downloads — accounts, student applications, teacher applications, audit log — with a coverage summary |
+| **My Profile** | The account's own details, what it controls, and its last recorded actions |
+
+The **Refresh** button in the top bar re-reads everything in place — no page reload —
+and every successful mutation refreshes the data it touched, so the counts never go
+stale.
 
 ---
 
@@ -153,7 +170,8 @@ Verified against the live database in a rolled-back transaction:
 | Teacher toggles an account | refused |
 | `set_account_role` (the old any-role RPC) | **no longer exists** |
 
-Run `npm run test:super-admin` (67 assertions) to keep this honest.
+Run `npm run test:super-admin` (101 assertions) to keep this honest, including the
+shell, the removal of the Academic leadership shortcut, and every interactive control.
 
 ---
 
@@ -168,6 +186,6 @@ Run `npm run test:super-admin` (67 assertions) to keep this honest.
 | `app/teacher_registration/` | Public teacher registration |
 | `app/admin/` | Academic leader workspace |
 | `app/teacher/dashboard/TeacherDashboardClient.tsx` | Teacher dashboard, including the Admissions tab |
-| `app/super-admin/` | Super admin control plane |
+| `app/super-admin/SuperAdminClient.tsx` | Super admin control plane: shared shell, eight sections, exports |
 | `app/api/super-admin/staff/route.ts` | Server-side leader creation |
 | `scripts/test-super-admin.mjs` | Regression tests |
