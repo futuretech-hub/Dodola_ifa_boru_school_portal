@@ -19,7 +19,9 @@ moved to `academic_leader` during the migration.
 
 Teachers register themselves — the super admin cannot create them, by design.
 
-1. They open **`/teacher_registration`** (also linked from the sign-in page).
+1. They open **`/teacher_registration`** — reachable from the landing page by
+   switching to **Register**, where a **Teacher registration** link sits directly
+   below Confirm Password. It is not shown on the log-in view.
 2. They give full name, email, optional phone, qualification, subject, optional
    experience, and a password. The form requires human verification.
 3. Their Auth account is created with the internal address derived from the full

@@ -89,7 +89,11 @@ check("it writes the application row", teacherPage.includes('from("teacher_appli
 check("it collects qualification and subject", teacherPage.includes('name="qualification"') && teacherPage.includes('name="subject"'));
 check("it collects the recovery email", teacherPage.includes('name="email"'));
 check("it requires human verification", teacherPage.includes("TurnstileWidget") && teacherPage.includes('action="teacher-registration"'));
-check("the sign-in page links to it", login.includes('href="/teacher_registration"'));
+check("the register form links to it", login.includes('<Link className="staff-entry" href="/teacher_registration">'));
+check("the link sits below Confirm Password", login.indexOf('href="/teacher_registration"') > login.indexOf('id="confirm-password"'));
+check("the link is labelled Teacher registration", login.includes("Teacher registration\n              </Link>") || /href="\/teacher_registration">\s*Teacher registration\s*<\/Link>/.test(login));
+check("the old \"Teacher? Register here\" line is gone", !login.includes("Teacher?") && !login.includes("Register here"));
+check("teacher registration is not offered on the log-in view", login.indexOf('href="/teacher_registration"') > login.indexOf('{isLogin && ('));
 check("the review table is RLS-protected from other applicants", sql.includes("using (user_id = auth.uid())"));
 
 console.log("\nHomeroom teachers admit their own class");
