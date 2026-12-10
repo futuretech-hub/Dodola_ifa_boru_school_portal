@@ -2830,3 +2830,163 @@ html[data-theme="dark"] .admissions-note {
   background: #33280f;
   color: #ffd88a;
 }
+
+/* ---------------------------------------------------------------------------
+   Super admin workspace
+   Shares the student and teacher shell (brand, persistent sidebar, hamburger
+   drawer under 1050px); these rules only add the control-plane pieces.
+   --------------------------------------------------------------------------- */
+
+.super-sidebar .sidebar-nav { overflow-y: auto; }
+
+.sidebar-count-muted { background: rgba(255, 255, 255, 0.22); color: #eaf4ff; }
+
+.super-stack { display: grid; gap: 18px; }
+
+.super-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.super-hero .hero-outline-button { border-color: rgba(255, 255, 255, 0.55); background: transparent; color: #eaf4ff; }
+.super-hero .hero-outline-button:hover,
+.super-hero .hero-outline-button:focus-visible { border-color: #fff; background: rgba(255, 255, 255, 0.14); color: #fff; }
+
+.topbar-actions { display: flex; align-items: center; gap: 10px; }
+.topbar-refresh { min-height: 40px; }
+
+.super-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.super-quick-card {
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px;
+  border: 1px solid rgba(12, 80, 176, 0.14);
+  border-radius: 16px;
+  background: #f2f8ff;
+  color: var(--blue-950);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.super-quick-card:hover,
+.super-quick-card:focus-visible {
+  border-color: var(--blue-500, #2a7ec4);
+  outline: none;
+  box-shadow: 0 12px 24px rgba(8, 62, 133, 0.12);
+  transform: translateY(-2px);
+}
+
+.super-quick-card > span { color: var(--muted); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; }
+.super-quick-card > strong { color: var(--blue-950); font-size: 1.7rem; line-height: 1.1; }
+.super-quick-card > small { color: var(--muted); font-size: 0.78rem; line-height: 1.45; }
+
+.super-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.super-toolbar label { display: grid; flex: 1 1 165px; gap: 6px; min-width: 0; }
+.super-toolbar label > span { color: var(--muted); font-size: 0.72rem; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; }
+.super-toolbar input,
+.super-toolbar select {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid rgba(31, 78, 121, 0.2);
+  border-radius: 11px;
+  background: #fff;
+  color: var(--blue-950);
+  font: inherit;
+}
+.super-toolbar .dashboard-outline-button { align-self: end; }
+.super-toolbar-count { margin: 0 0 11px; color: var(--muted); font-size: 0.82rem; white-space: nowrap; }
+
+.super-approval-row strong,
+.super-account-row strong,
+.super-announcement-row strong { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
+.super-audit-row {
+  width: 100%;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.super-audit-row:hover,
+.super-audit-row:focus-visible { background: #e2f1ff; outline: none; }
+.super-audit-row[aria-expanded="true"] { background: #e2f1ff; }
+.super-audit-target { margin-left: 8px; color: var(--muted); font-size: 0.82rem; font-weight: 600; }
+
+.super-audit-detail {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: 10px;
+  background: #06275d;
+  color: #cfe6ff;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.74rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.super-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+
+.super-export-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.super-export-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid rgba(12, 80, 176, 0.14);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 12px 28px rgba(5, 48, 117, 0.08);
+}
+.super-export-card h3 { margin: 0 0 6px; color: var(--blue-950); font-size: 1rem; }
+.super-export-card p { margin: 0; color: var(--muted); font-size: 0.84rem; line-height: 1.5; }
+.super-export-card .dashboard-outline-button { align-self: flex-start; }
+
+html[data-theme="dark"] .super-quick-card { border-color: #2c4769; background: #162943; color: #eaf4ff; }
+html[data-theme="dark"] .super-quick-card > strong { color: #eaf4ff; }
+html[data-theme="dark"] .super-quick-card > span,
+html[data-theme="dark"] .super-quick-card > small { color: #b8c9df; }
+html[data-theme="dark"] .super-toolbar label > span,
+html[data-theme="dark"] .super-toolbar-count { color: #b8c9df; }
+html[data-theme="dark"] .super-toolbar input,
+html[data-theme="dark"] .super-toolbar select { border-color: #385579; background: #0b1424; color: #edf5ff; }
+html[data-theme="dark"] .super-audit-row:hover,
+html[data-theme="dark"] .super-audit-row:focus-visible,
+html[data-theme="dark"] .super-audit-row[aria-expanded="true"] { background: #162943; }
+html[data-theme="dark"] .super-audit-detail { background: #061427; color: #cfe6ff; }
+html[data-theme="dark"] .super-export-card { border-color: #263b58; background: #111f34; box-shadow: 0 14px 32px rgba(0, 0, 0, 0.16); }
+html[data-theme="dark"] .super-export-card h3 { color: #eaf4ff; }
+html[data-theme="dark"] .super-export-card p { color: #b8c9df; }
+
+@media (max-width: 900px) {
+  .topbar-actions { gap: 8px; }
+  .topbar-refresh { display: none; }
+}
+
+@media (max-width: 560px) {
+  .super-hero-actions { width: 100%; }
+  .super-hero-actions .dashboard-button,
+  .super-hero-actions .dashboard-outline-button { flex: 1 1 auto; }
+  .super-toolbar label { flex-basis: 100%; }
+  .super-toolbar-count { margin: 0; }
+}

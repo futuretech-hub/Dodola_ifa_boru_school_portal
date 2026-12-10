@@ -115,6 +115,46 @@ check("the overview counts only my homeroom requests", /pendingAdmissions = requ
 check("the old broken global count is gone", !teacherClient.includes("const pendingAdmissions = requests.length"));
 check("the deactivate RPC is still wired", teacherClient.includes('rpc("deactivate_student"'));
 
+console.log("\nThe control plane uses the student and teacher shell");
+check("it keeps one shared dashboard shell", superClient.includes('className="dashboard-shell portal-dashboard-shell"'));
+check("it uses the teacher shell layout", superClient.includes("student-portal-layout teacher-portal-layout"));
+check("it draws the same sidebar", superClient.includes('className={`student-sidebar teacher-sidebar super-sidebar'));
+check("it has the hamburger button", superClient.includes('className="mobile-menu-button"'));
+check("the hamburger toggles the drawer", superClient.includes("setDrawerOpen((open) => !open)"));
+check("the drawer closes on escape", superClient.includes("event.key === \"Escape\""));
+check("closing the drawer returns focus to content", superClient.includes('className="sidebar-overlay"'));
+check("the selected section is announced", superClient.includes("aria-current={tab === item.id"));
+check("it shows the school logo, like the other portals", superClient.includes('src="/images/school-logo.png"'));
+check("it uses the shared profile menu", superClient.includes("<ProfileMenu"));
+check("it uses the same top bar", superClient.includes('className="student-topbar"'));
+check("it uses the same content widths", superClient.includes("dashboard-content-wrap teacher-content-wrap"));
+
+console.log("\nAcademic leadership is no longer in the super admin sidebar");
+check("the cross-link is gone", !superClient.includes("sidebar-cross-link"));
+check("nothing links to /admin from the control plane", !/router\.push\("\/admin"\)/.test(superClient));
+check("the sidebar lists the control plane instead", superClient.includes('{ id: "exports", label: "Data & exports"'));
+check("My Profile is part of the shell", superClient.includes('{ id: "profile"') || superClient.includes('tab === "profile"'));
+
+console.log("\nThe dashboard is interactive, not read-only");
+check("the top bar can refresh without a reload", superClient.includes("const refresh = async () =>"));
+check("refresh reloads in place", superClient.includes('await load("refresh")'));
+check("mutations refresh the data they changed", (superClient.match(/await load\("refresh"\)/g) ?? []).length >= 5);
+check("stat cards navigate into their section", (superClient.match(/admin-stat-button/g) ?? []).length >= 4);
+check("attention cards navigate too", superClient.includes('className="super-quick-card"'));
+check("approvals can be searched", superClient.includes("const filteredApprovals = useMemo"));
+check("approvals can be filtered by kind", superClient.includes('setApprovalKind(event.target.value as typeof approvalKind)'));
+check("accounts can be sorted", superClient.includes('setPersonSort(event.target.value as typeof personSort)'));
+check("disabling an account asks first", superClient.includes("setToggleTarget(person)"));
+check("deleting an announcement asks first", superClient.includes("setDeleteTarget(item)"));
+check("the audit log opens to show its detail", superClient.includes("const [expandedAudit, setExpandedAudit]"));
+check("the audit log can be filtered by action", superClient.includes("const auditActions = useMemo"));
+check("decisions are listed after they are made", superClient.includes("const decidedApprovals = useMemo"));
+check("announcements can target one grade or class", superClient.includes('setNoticeAudience(event.target.value as typeof noticeAudience)'));
+check("announcements can be deleted", superClient.includes('from("announcements").delete()'));
+check("data can be exported as CSV", superClient.includes("function downloadCsv("));
+check("all four exports exist", ["accounts.csv", "student-applications.csv", "teacher-applications.csv", "audit-log.csv"].every((name) => superClient.includes(name)));
+check("the profile tab shows the account's remit", superClient.includes("What this account controls"));
+
 console.log("\nRouting and guards");
 check("super admins land on /super-admin", roles.includes('case "super_admin":') && roles.includes('return "/super-admin"'));
 check("academic leaders land on /admin", roles.includes('case "academic_leader":') && roles.includes('return "/admin"'));
