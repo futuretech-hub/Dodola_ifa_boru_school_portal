@@ -580,6 +580,12 @@ export default function Home() {
             )}
 
             {mode === "register" && (
+              <Link className="staff-entry" href="/teacher_registration">
+                Teacher registration
+              </Link>
+            )}
+
+            {mode === "register" && (
               <TurnstileWidget
                 action="register"
                 onTokenChange={setRegistrationToken}
@@ -591,12 +597,6 @@ export default function Home() {
               <button className="forgot-button" type="button" onClick={startRecovery}>
                 Forgot password?
               </button>
-            )}
-
-            {isLogin && (
-              <p className="staff-entry">
-                Teacher? <Link href="/teacher_registration">Register here</Link> — an academic leader approves it.
-              </p>
             )}
 
             <button className="primary-button" type="submit" disabled={isSubmitting || (!isLogin && !registrationTurnstileToken)}>
