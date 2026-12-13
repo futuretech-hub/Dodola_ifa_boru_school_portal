@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import { FormEvent, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DecorativeWaves } from "@/components/DecorativeWaves";
+import { SchoolMark } from "@/components/SchoolMark";
 import { studentAuthEmail, supabase } from "@/lib/supabase";
 import { describeQueryError } from "@/lib/query-errors";
 import { EyeIcon, FieldShell, LockIcon, UserIcon } from "@/components/auth-fields";
@@ -56,21 +56,6 @@ function ArrowLeftIcon() {
     </svg>
   );
 }
-
-function SchoolMark() {
-  return (
-    <div className="school-mark" aria-label="Ifa Boru school emblem">
-      <div className="school-mark-fallback">IFB</div>
-      <Image
-        src="/images/school-logo.png"
-        alt="Ifa Boru Boarding School emblem"
-        fill
-        sizes="(max-width: 880px) 112px, 182px"
-      />
-    </div>
-  );
-}
-
 
 type SelectFieldProps = {
   label: string;

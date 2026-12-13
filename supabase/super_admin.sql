@@ -536,6 +536,113 @@ revoke all on function public.deactivate_student(uuid) from anon;
 grant execute on function public.deactivate_student(uuid) to authenticated;
 
 -- ===========================================================================
+-- 6c. Teacher self-registration, in one call
+--
+-- The browser used to write the profile and the application itself, which needed
+-- an UPDATE grant on public.profiles. That grant never existed, so every teacher
+-- registration created an Auth account and then failed to become a teacher —
+-- leaving a pending *student* profile with no application behind it. This RPC is
+-- the only way in: it re-checks that the caller owns the new account, refuses to
+-- touch an existing teacher or staff account, and writes both rows atomically.
+create or replace function public.register_teacher(
+  p_full_name text,
+  p_recovery_email text,
+  p_subjects text[],
+  p_phone text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_name text := btrim(regexp_replace(coalesce(p_full_name, ''), '\s+', ' ', 'g'));
+  v_email text := lower(btrim(coalesce(p_recovery_email, '')));
+  v_subjects text[];
+  v_phone text := nullif(btrim(coalesce(p_phone, '')), '');
+begin
+  if v_uid is null then
+    raise exception 'Sign in before registering as a teacher.' using errcode = '42501';
+  end if;
+
+  if length(v_name) < 3 or length(v_name) > 80 then
+    raise exception 'Enter your full name (3 to 80 characters).' using errcode = '22023';
+  end if;
+
+  if v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
+    raise exception 'Enter a real email address for approval and password recovery.' using errcode = '22023';
+  end if;
+
+  -- Keep the first spelling of each subject, drop blanks, cap the list.
+  select array_agg(subject order by first_seen)
+    into v_subjects
+  from (
+    select distinct on (lower(trimmed)) trimmed as subject, first_seen
+    from (
+      select btrim(regexp_replace(value, '\s+', ' ', 'g')) as trimmed, ordinality as first_seen
+      from unnest(coalesce(p_subjects, '{}'::text[])) with ordinality as item(value, ordinality)
+    ) raw
+    where trimmed <> '' and length(trimmed) <= 60
+    order by lower(trimmed), first_seen
+  ) deduped;
+
+  if coalesce(array_length(v_subjects, 1), 0) = 0 then
+    raise exception 'Add at least one subject you can teach.' using errcode = '22023';
+  end if;
+
+  if array_length(v_subjects, 1) > 12 then
+    raise exception 'List at most 12 subjects.' using errcode = '22023';
+  end if;
+
+  -- One application per account, and never overwrite a real teacher or staff row.
+  if exists (select 1 from public.teacher_applications where user_id = v_uid) then
+    raise exception 'This account already has a teacher application.' using errcode = '23505';
+  end if;
+
+  if exists (
+    select 1 from public.profiles
+    where id = v_uid and (role <> 'student' or account_status <> 'pending')
+  ) then
+    raise exception 'This account is already in use. Sign in instead.' using errcode = '23505';
+  end if;
+
+  insert into public.teacher_applications (user_id, full_name, recovery_email, phone, subject_interest)
+  values (v_uid, v_name, v_email, v_phone, array_to_string(v_subjects, ', '))
+  on conflict (user_id) do update
+    set full_name = excluded.full_name,
+        recovery_email = excluded.recovery_email,
+        phone = excluded.phone,
+        subject_interest = excluded.subject_interest,
+        updated_at = timezone('utc', now());
+
+  update public.profiles
+     set role = 'teacher',
+         account_status = 'pending',
+         full_name = v_name,
+         recovery_email = v_email,
+         updated_at = timezone('utc', now())
+   where id = v_uid;
+
+  perform public.log_admin_action(
+    'teacher_self_registration',
+    v_uid,
+    v_name,
+    jsonb_build_object('subjects', to_jsonb(v_subjects), 'recovery_email', v_email)
+  );
+
+  return jsonb_build_object(
+    'user_id', v_uid,
+    'full_name', v_name,
+    'subjects', to_jsonb(v_subjects),
+    'status', 'pending'
+  );
+end;
+$$;
+
+revoke all on function public.register_teacher(text, text, text[], text) from anon;
+grant execute on function public.register_teacher(text, text, text[], text) to authenticated;
+
 -- 7. Super admin: create leaders, toggle accounts. Nothing else.
 -- ===========================================================================
 
