@@ -27,6 +27,15 @@ export function LockIcon() {
   );
 }
 
+export function MailIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" className="field-icon">
+      <rect x="3" y="5.5" width="18" height="13" rx="2.5" />
+      <path d="m4 7 8 6 8-6" />
+    </svg>
+  );
+}
+
 export function EyeIcon({ hidden = false }: { hidden?: boolean }) {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" className="visibility-icon">

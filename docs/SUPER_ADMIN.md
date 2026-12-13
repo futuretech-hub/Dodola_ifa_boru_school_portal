@@ -22,23 +22,31 @@ Teachers register themselves — the super admin cannot create them, by design.
 1. They open **`/teacher_registration`** — reachable from the landing page by
    switching to **Register**, where a **Teacher registration** link sits directly
    below Confirm Password. It is not shown on the log-in view.
-2. They give full name, email, optional phone, qualification, subject, optional
-   experience, and a password. The form requires human verification.
-3. Their Auth account is created with the internal address derived from the full
+2. They fill in **full name, email, teaching subjects, password and confirm
+   password**, with an optional phone number. The form requires human verification.
+3. **Subjects are chips.** A teacher types a subject and presses space or Enter to
+   add it; each one appears as a small tag inside the subjects container with an ×
+   on its right to remove it. Backspace on an empty input removes the last one, and
+   anything still typed when they submit is added rather than silently dropped.
+4. Their Auth account is created with the internal address derived from the full
    name (`first.last@students.dodola.local`), exactly like students, so **full-name
    sign-in keeps working**. Their real email is stored on the application for
    approval and password recovery.
-4. The signup trigger makes a pending profile; the page flips it to
-   `role = teacher`, `account_status = pending`.
-5. A row is inserted into `public.teacher_applications`.
+5. **One database call finishes the job.** `register_teacher(full_name, email,
+   subjects, phone)` promotes the profile to `teacher`/`pending`, writes the
+   application with the subjects joined by commas, and audits
+   `teacher_self_registration`. The browser never writes `public.profiles` — it has
+   no UPDATE grant there, which is exactly why the earlier version of this page
+   created an account and then failed to make it a teacher.
 6. An academic leader approves it, which activates the account.
 7. The leader then gives them subjects, classes and a homeroom.
 
 A teacher who created an account but never submitted the form can never be
-approved — there is nothing to review. Both review screens list those accounts by
-name so they do not silently disappear.
-
----
+approved — there is nothing to review, and `register_teacher` refuses to attach an
+application to an account that is already a teacher or staff. A **pending** teacher
+who signs in and opens `/teacher/dashboard` now sees *"Your application is under
+review"* with the status and a button back to the log-in page, instead of being
+bounced to the landing page with no explanation.
 
 ## 2. Academic leader workspace (`/admin`)
 
@@ -137,6 +145,7 @@ No new table write access is granted to anyone. Every privileged mutation is a
 
 | Function | Who may call it | What it refuses |
 | --- | --- | --- |
+| `register_teacher` | any signed-in account | an account that already has an application, a non-pending non-student profile, no subjects, more than 12 subjects |
 | `homeroom_section_for_application` | internal only (EXECUTE revoked) | used by the two RPCs below to find the class |
 | `approve_student_application` | homeroom teacher of that class, leader, super admin | a class the caller is not homeroom teacher of; an application already decided |
 | `reject_student_application` | homeroom teacher of that class, leader, super admin | a class the caller is not homeroom teacher of |
@@ -172,7 +181,7 @@ Verified against the live database in a rolled-back transaction:
 | Teacher toggles an account | refused |
 | `set_account_role` (the old any-role RPC) | **no longer exists** |
 
-Run `npm run test:super-admin` (101 assertions) to keep this honest, including the
+Run `npm run test:super-admin` (121 assertions) to keep this honest, including the
 shell, the removal of the Academic leadership shortcut, and every interactive control.
 
 ---

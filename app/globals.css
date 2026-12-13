@@ -2659,42 +2659,116 @@ html[data-theme="dark"] .form-feedback.is-error { color: #ffb1b1; background: #3
    and a wider panel rather than being squeezed into the landing card.
    --------------------------------------------------------------------------- */
 
-.teacher-registration-page .auth-stage {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  align-items: stretch;
-}
-
-.teacher-registration-hero {
-  display: flex;
-  min-height: 100%;
-  padding: clamp(24px, 4vw, 48px);
-  background:
-    radial-gradient(120% 90% at 12% 8%, rgba(22, 139, 250, 0.35), transparent 62%),
-    linear-gradient(155deg, #0d2a4a, #17456f 58%, #1d5b8f);
-  color: #eaf4ff;
-}
-
-.teacher-registration-hero .hero-copy {
-  position: relative;
-  display: grid;
-  align-content: center;
-  gap: 8px;
-}
-
-.teacher-registration-hero h1 { margin: 0; color: #fff; font-size: clamp(1.6rem, 3vw, 2.3rem); }
-.teacher-registration-hero .hero-school-name { margin: 0; color: #b8d8f5; }
-.teacher-registration-hero .panel-kicker { color: #9ecdf7; }
-
-.teacher-hero-note {
-  max-width: 34ch;
-  margin: 12px 0 0;
-  color: #cfe4f8;
-  line-height: 1.6;
-}
-
-.auth-panel-wide { max-width: 620px; }
-
 .teacher-form { display: grid; gap: 14px; }
+
+/* ---------------------------------------------------------------------------
+   Teaching subjects: typed as chips
+   A teacher usually teaches more than one subject, so the field is a container
+   of small tags with an × on the right of each, plus an inline input that turns
+   whatever is typed into another tag on space or Enter.
+   --------------------------------------------------------------------------- */
+
+.subject-field { display: grid; gap: 7px; }
+
+.subject-field-label {
+  color: var(--blue-900);
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding-left: 4px;
+}
+
+.subject-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  min-height: 58px;
+  padding: 9px 12px;
+  border: 2px solid #c8dcf7;
+  border-radius: 19px;
+  background: linear-gradient(180deg, #fff, #f7fbff);
+  cursor: text;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.subject-box:focus-within {
+  border-color: var(--blue-500);
+  box-shadow: 0 0 0 4px rgba(22, 136, 238, 0.13);
+}
+
+.subject-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 7px 5px 11px;
+  border-radius: 999px;
+  background: #e2f0ff;
+  color: var(--blue-800);
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.subject-chip-remove {
+  display: grid;
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(12, 80, 176, 0.14);
+  color: var(--blue-900);
+  font-size: 0.9rem;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.subject-chip-remove:hover,
+.subject-chip-remove:focus-visible {
+  background: #c0392b;
+  color: #fff;
+  outline: none;
+  transform: scale(1.08);
+}
+
+.subject-input {
+  min-width: 140px;
+  flex: 1 1 140px;
+  padding: 4px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.subject-input::placeholder { color: #7d9cc4; font-weight: 600; }
+
+.subject-help { padding-left: 4px; color: var(--muted); font-size: 0.76rem; line-height: 1.45; }
+.subject-notice { padding-left: 4px; color: #a86100; font-size: 0.76rem; font-weight: 700; }
+
+.teacher-password-hint { margin: -4px 0 0; padding-left: 4px; color: var(--muted); font-size: 0.76rem; line-height: 1.45; }
+
+.teacher-login-entry { margin-top: 16px; text-align: center; font-size: 0.9rem; }
+
+html[data-theme="dark"] .subject-field-label { color: #d3e6fa; }
+html[data-theme="dark"] .subject-box { border-color: #385579; background: #0b1424; }
+html[data-theme="dark"] .subject-input { color: #edf5ff; }
+html[data-theme="dark"] .subject-input::placeholder { color: #7f9dbe; }
+html[data-theme="dark"] .subject-chip { background: #1d3962; color: #cfe3f8; }
+html[data-theme="dark"] .subject-chip-remove { background: rgba(255, 255, 255, 0.16); color: #eaf4ff; }
+html[data-theme="dark"] .subject-chip-remove:hover,
+html[data-theme="dark"] .subject-chip-remove:focus-visible { background: #c0392b; color: #fff; }
+html[data-theme="dark"] .subject-help,
+html[data-theme="dark"] .teacher-password-hint { color: #b8c9df; }
+html[data-theme="dark"] .subject-notice { color: #ffd88a; }
 
 .teacher-field { display: grid; gap: 6px; }
 .teacher-field > span { color: var(--blue-900); font-size: 0.82rem; font-weight: 700; }
@@ -2834,7 +2908,6 @@ html[data-theme="dark"] .super-warning code { background: #1b3150; color: #bcd9f
 
 @media (max-width: 900px) {
   .teacher-registration-page .auth-stage { grid-template-columns: minmax(0, 1fr); }
-  .teacher-registration-hero { min-height: 220px; }
 }
 
 /* Homeroom admissions: show clearly that other classes' requests are not yours. */
@@ -3014,3 +3087,51 @@ html[data-theme="dark"] .super-export-card p { color: #b8c9df; }
   .super-toolbar label { flex-basis: 100%; }
   .super-toolbar-count { margin: 0; }
 }
+
+/* Pending teacher: say the application arrived instead of bouncing to login. */
+.pending-approval-card { text-align: center; gap: 14px; }
+.pending-approval-badge {
+  display: grid;
+  width: 66px;
+  height: 66px;
+  place-items: center;
+  margin: 0 auto 6px;
+  border-radius: 50%;
+  background: #d8f2e7;
+  color: #137148;
+  font-size: 1.9rem;
+  font-weight: 900;
+}
+.pending-approval-card h1 { margin: 0; color: var(--blue-950); font-size: clamp(1.5rem, 4vw, 2.1rem); }
+.pending-approval-card p { margin: 0; max-width: 46ch; margin-inline: auto; color: var(--muted); line-height: 1.6; }
+.pending-approval-steps {
+  display: grid;
+  gap: 8px;
+  max-width: 46ch;
+  margin: 4px auto 10px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.pending-approval-steps li {
+  position: relative;
+  padding: 10px 14px 10px 32px;
+  border-radius: 12px;
+  background: #eef6ff;
+  color: var(--blue-900);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.pending-approval-steps li::before {
+  position: absolute;
+  left: 12px;
+  content: "▸";
+  color: var(--blue-500, #2a7ec4);
+  font-weight: 900;
+}
+.pending-approval-card .dashboard-button { align-self: center; }
+
+html[data-theme="dark"] .pending-approval-badge { background: #143d2b; color: #9af0bb; }
+html[data-theme="dark"] .pending-approval-card h1 { color: #eaf4ff; }
+html[data-theme="dark"] .pending-approval-card p { color: #b8c9df; }
+html[data-theme="dark"] .pending-approval-steps li { background: #16283c; color: #cfe3f8; }

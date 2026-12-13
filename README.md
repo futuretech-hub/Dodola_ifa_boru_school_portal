@@ -75,7 +75,9 @@ The portal has four roles: **student**, **teacher**, **academic_leader** and
 - Students register on the landing page. The **homeroom teacher of the class they
   applied for** admits them, from `/teacher/dashboard` → Admissions; an academic
   leader or super admin can also approve them from `/admin`.
-- Teachers register at **`/teacher_registration`** and are approved by an academic leader.
+- Teachers register at **`/teacher_registration`** — linked from the register form — giving
+  their name, email, one or more teaching subjects (added as removable chips) and a
+  password, then are approved by an academic leader.
 - Academic leaders run `/admin`: approve teachers and any student a homeroom teacher
   has not handled, assign homerooms and subjects, and build the timetable.
 - Super admins run `/super-admin`, in the same sidebar shell as the other portals:
