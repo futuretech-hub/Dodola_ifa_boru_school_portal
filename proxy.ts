@@ -20,8 +20,16 @@ export async function proxy(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser();
   const pathname = request.nextUrl.pathname;
+  // Every authenticated workspace redirects to the landing page when signed
+  // out. `/admin` (academic leadership) must stay in this list: without it
+  // the request slips past the proxy, streams the loading shell with HTTP
+  // 200, and only redirects later from the server-component guard payload.
   const protectedRoute =
-    pathname.startsWith("/student") || pathname.startsWith("/teacher") || pathname.startsWith("/super-admin");
+    pathname.startsWith("/student") ||
+    pathname.startsWith("/teacher") ||
+    pathname.startsWith("/super-admin") ||
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/timetable");
   if (protectedRoute && !user) {
     const login = request.nextUrl.clone();
     login.pathname = "/";
@@ -30,4 +38,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/student/:path*", "/teacher/:path*", "/super-admin/:path*"] };
+export const config = { matcher: ["/student/:path*", "/teacher/:path*", "/super-admin/:path*", "/admin/:path*", "/timetable/:path*"] };

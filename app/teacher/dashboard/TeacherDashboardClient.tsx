@@ -1,15 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { ProfileMenu } from "@/components/ProfileMenu";
+import PortalShell from "@/components/PortalShell";
 import { PortalDialog } from "@/components/PortalDialog";
 import { describeQueryError, firstQueryError } from "@/lib/query-errors";
 import { flushOfflineMutations, queueOfflineAttendance, registerOfflineSyncEvents, type OfflineAttendanceMutation } from "@/lib/offline-sync";
+import { schoolCalendarEvents, type SchoolCalendarEvent } from "@/lib/school-calendar";
 
-type Section = "overview" | "classes" | "students" | "admissions" | "attendance" | "assignments" | "grades" | "materials" | "announcements" | "profile";
+type Section = "overview" | "classes" | "students" | "admissions" | "attendance" | "assignments" | "grades" | "materials" | "timetable" | "calendar" | "announcements" | "profile";
 type MenuItem = { id: Section; label: string; icon: string; description: string };
 type Teaching = { id: string; subjectId: string; subject: string; sectionId: string; grade: number; section: string };
 type Student = { id: string; full_name: string; account_status: string; sectionId: string };
@@ -20,6 +21,7 @@ type GradeSectionOption = { id: string; grade: number; section: string };
 type Grade = { id: string; student_id: string; subject_id: string; grade_section_id: string; teacher_id: string; term: string; score: number; max_score: number; remarks: string | null };
 type Session = { id: string; grade_section_id: string; attendance_date: string; title: string };
 type Material = { id: string; title: string; description: string; file_path: string; file_name: string; file_type: string; file_size: number; subject_id: string; grade_section_id: string; created_at: string };
+type TimetableEntry = { id: string; grade_section_id: string; subject_id: string; teacher_id: string; weekday: number; starts_at: string; ends_at: string; room: string | null };
 
 const menu: MenuItem[] = [
   { id: "overview", label: "Dashboard", icon: "⌂", description: "Your teaching overview" },
@@ -30,6 +32,8 @@ const menu: MenuItem[] = [
   { id: "assignments", label: "Assignments", icon: "✓", description: "Publish and review classwork" },
   { id: "grades", label: "Grades", icon: "▤", description: "Publish student results" },
   { id: "materials", label: "Materials", icon: "↥", description: "Share files and images" },
+  { id: "timetable", label: "Timetable", icon: "▦", description: "Your weekly teaching schedule" },
+  { id: "calendar", label: "Calendar", icon: "▩", description: "Due dates and school days" },
   { id: "announcements", label: "Announcements", icon: "✦", description: "Share updates with students" },
 ];
 
@@ -46,6 +50,7 @@ export default function TeacherDashboard() {
   const [grades, setGrades] = useState<Grade[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [materials, setMaterials] = useState<Material[]>([]);
+  const [timetable, setTimetable] = useState<TimetableEntry[]>([]);
   const [active, setActive] = useState<Section>("overview");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -81,18 +86,24 @@ export default function TeacherDashboard() {
     const assignmentIds = (assignmentRows.data ?? []).map((row) => row.id);
     const submissionRows = assignmentIds.length ? await supabase.from("assignment_submissions").select("id, assignment_id, student_id, status, score, feedback").in("assignment_id", assignmentIds) : { data: [] as Submission[], error: null };
     const sessionRows = await supabase.from("attendance_sessions").select("id, grade_section_id, attendance_date, title").eq("teacher_id", id).order("attendance_date", { ascending: false });
-    const secondaryError = firstQueryError([enrollments, homeroomGrades, profiles, submissionRows, sessionRows]);
+    const timetableRows = sectionIds.length ? await supabase.from("timetable_entries").select("id, grade_section_id, subject_id, teacher_id, weekday, starts_at, ends_at, room").in("grade_section_id", sectionIds).order("weekday").order("starts_at") : { data: [] as TimetableEntry[], error: null };
+    const secondaryError = firstQueryError([enrollments, homeroomGrades, profiles, submissionRows, sessionRows, timetableRows]);
     if (secondaryError) { setError(describeQueryError(secondaryError, "Could not load all teacher workspace data.")); setLoading(false); return; }
     setName(profile.data.full_name); setTeaching(teacherAssignments); setSubjectNames(Object.fromEntries((subjectRows.data ?? []).map((row) => [row.id, row.name]))); setHomeroomSections((homeroomRows.data ?? []).map((row) => sections.get(row.grade_section_id)).filter((section): section is { id: string; grade: number; section: string } => Boolean(section)));
     setStudents((enrollments.data ?? []).map((row) => ({ id: row.student_id, full_name: profiles.data?.find((p) => p.id === row.student_id)?.full_name ?? "Student", account_status: profiles.data?.find((p) => p.id === row.student_id)?.account_status ?? "active", sectionId: row.grade_section_id })));
     setRequests(requestRows.data ?? []);
-    setAssignments(assignmentRows.data ?? []); setSubmissions(submissionRows.data ?? []); setGrades(homeroomGrades.data?.length ? homeroomGrades.data : gradeRows.data ?? []); setSessions(sessionRows.data ?? []); setMaterials(materialRows.data ?? []); setLoading(false);
+    setAssignments(assignmentRows.data ?? []); setSubmissions(submissionRows.data ?? []); setGrades(homeroomGrades.data?.length ? homeroomGrades.data : gradeRows.data ?? []); setSessions(sessionRows.data ?? []); setMaterials(materialRows.data ?? []); setTimetable((timetableRows.data ?? []) as TimetableEntry[]); setLoading(false);
   };
 
   // Authenticated workspace data is loaded once when the page opens.
   // eslint-disable-next-line react-hooks/set-state-in-effect, react-hooks/exhaustive-deps
   useEffect(() => { void load(); }, [router]);
-  useEffect(() => { if (!drawerOpen) return; const closeOnEscape = (event: KeyboardEvent) => { if (event.key === "Escape") setDrawerOpen(false); }; document.addEventListener("keydown", closeOnEscape); return () => document.removeEventListener("keydown", closeOnEscape); }, [drawerOpen]);
+  // Deep links such as /timetable "View timetable" land here as ?section=timetable.
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("section") as Section | null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (requested && menu.some((item) => item.id === requested)) setActive(requested);
+  }, []);
   const signOut = async () => { await supabase.auth.signOut(); router.replace("/"); };
   const select = (section: Section) => { setActive(section); setDrawerOpen(false); };
   const current = active === "profile" ? { label: "My Profile" } : menu.find((item) => item.id === active) ?? menu[0];
@@ -100,12 +111,53 @@ export default function TeacherDashboard() {
   if (loading) return <main className="dashboard-shell"><p className="dashboard-loading">Loading your teacher workspace…</p></main>;
   if (error) return <main className="dashboard-shell"><section className="dashboard-message-card"><Image src="/images/school-logo.png" alt="Dodola Ifa Boru School" width={86} height={86} /><h1>Teacher portal unavailable</h1><p>{error}</p><button className="dashboard-button" onClick={signOut} type="button">Return to login</button></section></main>;
 
-  return <main className="dashboard-shell portal-dashboard-shell"><div className="student-portal-layout teacher-portal-layout"><aside className={`student-sidebar teacher-sidebar${drawerOpen ? " is-open" : ""}`}><div className="sidebar-brand"><Image src="/images/school-logo.png" alt="Dodola Ifa Boru School" width={52} height={52} /><div><strong>Dodola Ifa Boru</strong><span>Teacher portal</span></div></div><nav className="sidebar-nav" aria-label="Teacher portal menu"><p className="sidebar-label">Teacher workspace</p>{menu.map((item) => <button className={`sidebar-nav-item${active === item.id ? " is-active" : ""}`} key={item.id} type="button" aria-current={active === item.id ? "page" : undefined} onClick={() => select(item.id)}><span className="sidebar-icon">{item.icon}</span><span>{item.label}</span></button>)}</nav><div className="sidebar-bottom"><div className="sidebar-help-card"><span className="sidebar-help-icon">?</span><div><strong>Need help?</strong><span>Contact the school office.</span></div></div></div></aside>{drawerOpen && <button className="sidebar-overlay" type="button" aria-label="Close teacher menu" onClick={() => setDrawerOpen(false)} />}<div className="student-main-area teacher-main-area"><header className="student-topbar"><button className="mobile-menu-button" type="button" aria-label="Open teacher menu" aria-expanded={drawerOpen} onClick={() => setDrawerOpen((open) => !open)}><span /><span /><span /></button><div className="topbar-heading"><p className="dashboard-eyebrow">Teacher workspace</p><h1>{current.label}</h1></div><ProfileMenu name={name} onProfile={() => select("profile")} onSignOut={signOut} /></header>{active === "overview" && <Overview name={name} teaching={teaching} homeroomSections={homeroomSections} students={students} assignments={assignments} requests={requests} submissions={submissions} onNavigate={select} />}{active === "classes" && <Classes teaching={teaching} />}{active === "students" && <Students students={students} onSaved={load} />} {active === "admissions" && <Admissions requests={requests} homeroomSections={homeroomSections} onSaved={load} />}{active === "attendance" && <Attendance teaching={teaching} homeroomSections={homeroomSections} students={students} sessions={sessions} onSaved={load} />}{active === "assignments" && <AssignmentManager teaching={teaching} assignments={assignments} submissions={submissions} students={students} onSaved={load} />}{active === "grades" && <GradeManager teaching={teaching} students={students} grades={grades} subjectNames={subjectNames} homeroomSections={homeroomSections} onSaved={load} />} {active === "materials" && <MaterialManager teaching={teaching} materials={materials} subjectNames={subjectNames} onSaved={load} />}{active === "announcements" && <AnnouncementManager />}{active === "profile" && <Profile name={name} teaching={teaching} />}</div></div></main>;
+  const homeroomKeysForBadge = new Set(homeroomSections.map((section) => `${section.grade}${section.section}`));
+  const pendingAdmissionsCount = requests.filter((request) => homeroomKeysForBadge.has(`${request.grade}${request.section}`)).length;
+  const ungradedCount = submissions.filter((submission) => submission.score === null).length;
+  return (
+    <PortalShell
+      brandSubtitle="Teacher portal"
+      workspaceLabel="Teacher workspace"
+      navLabel="Teacher portal menu"
+      items={menu.map((item) => ({
+        ...item,
+        badge: item.id === "admissions" && pendingAdmissionsCount > 0 ? pendingAdmissionsCount : item.id === "assignments" && ungradedCount > 0 ? ungradedCount : undefined,
+      }))}
+      activeId={active}
+      heading={current.label}
+      userName={name}
+      mobileOpen={drawerOpen}
+      onToggleMobile={() => setDrawerOpen((open) => !open)}
+      onCloseMobile={() => setDrawerOpen(false)}
+      onSelect={(id) => select(id as Section)}
+      onProfile={() => select("profile")}
+      onSignOut={signOut}
+    >
+      {active === "overview" && <Overview name={name} teaching={teaching} homeroomSections={homeroomSections} students={students} assignments={assignments} requests={requests} submissions={submissions} timetable={timetable} subjectNames={subjectNames} onNavigate={select} />}
+      {active === "classes" && <Classes teaching={teaching} />}
+      {active === "students" && <Students students={students} onSaved={load} />}
+      {active === "admissions" && <Admissions requests={requests} homeroomSections={homeroomSections} onSaved={load} />}
+      {active === "attendance" && <Attendance teaching={teaching} homeroomSections={homeroomSections} students={students} sessions={sessions} onSaved={load} />}
+      {active === "assignments" && <AssignmentManager teaching={teaching} assignments={assignments} submissions={submissions} students={students} onSaved={load} />}
+      {active === "grades" && <GradeManager teaching={teaching} students={students} grades={grades} subjectNames={subjectNames} homeroomSections={homeroomSections} onSaved={load} />}
+      {active === "materials" && <MaterialManager teaching={teaching} materials={materials} subjectNames={subjectNames} onSaved={load} />}
+      {active === "timetable" && <TeacherTimetable timetable={timetable} teaching={teaching} homeroomSections={homeroomSections} subjectNames={subjectNames} />}
+      {active === "calendar" && <TeacherCalendar assignments={assignments} sessions={sessions} teaching={teaching} />}
+      {active === "announcements" && <AnnouncementManager />}
+      {active === "profile" && <Profile name={name} teaching={teaching} />}
+    </PortalShell>
+  );
 }
 
 function Shell({ title, intro, children }: { title: string; intro: string; children: React.ReactNode }) { return <div className="dashboard-content-wrap teacher-content-wrap"><section className="dashboard-welcome dashboard-welcome-compact"><div><p className="dashboard-eyebrow">Teacher portal</p><h2>{title}</h2><p>{intro}</p></div></section>{children}</div>; }
-function Overview({ name, teaching, homeroomSections, students, assignments, requests, submissions, onNavigate }: { name: string; teaching: Teaching[]; homeroomSections: GradeSectionOption[]; students: Student[]; assignments: Assignment[]; requests: RegistrationRequest[]; submissions: Submission[]; onNavigate: (section: Section) => void }) { const [now] = useState(() => Date.now()); const homeroomKeys = new Set(homeroomSections.map((section) => `${section.grade}${section.section}`));
-  const pendingAdmissions = requests.filter((request) => homeroomKeys.has(`${request.grade}${request.section}`)).length; const ungradedSubmissions = submissions.filter((submission) => submission.score === null).length; const overdueAssignments = assignments.filter((assignment) => assignment.due_at && new Date(assignment.due_at).getTime() < now).length; return <Shell title={`Welcome, ${name.split(" ")[0]}`} intro="Manage Mathematics, Grade 11A homeroom, attendance, assignments, and grades from one place."><section className="teacher-summary-grid"><article className="dashboard-stat-card dashboard-stat-card-accent"><span className="stat-label">Teaching classes</span><strong>{teaching.length}</strong><span>Assigned groups</span></article><article className="dashboard-stat-card"><span className="stat-label">Students</span><strong>{students.length}</strong><span>Active enrollments</span></article><article className="dashboard-stat-card"><span className="stat-label">Assignments</span><strong>{assignments.length}</strong><span>Published classwork</span></article></section><section className="teacher-panel"><p className="dashboard-eyebrow">Needs attention</p><h2>Keep the teaching queue moving</h2><div className="teacher-attention-grid"><article className="attention-card"><span>Pending admissions</span><strong>{pendingAdmissions}</strong><span>Registration requests waiting for review</span><button type="button" onClick={() => onNavigate("admissions")}>Review admissions</button></article><article className="attention-card"><span>Ungraded submissions</span><strong>{ungradedSubmissions}</strong><span>Student submissions without a score</span><button type="button" onClick={() => onNavigate("assignments")}>Open submissions</button></article><article className="attention-card"><span>Past-due assignments</span><strong>{overdueAssignments}</strong><span>Published work past its due date</span><button type="button" onClick={() => onNavigate("assignments")}>View assignments</button></article></div></section><section className="teacher-panel"><p className="dashboard-eyebrow">Responsibilities</p><h2>Teaching and homeroom classes</h2><div className="teacher-assignment-list">{teaching.map((item) => <article className="teacher-assignment-item" key={item.id}><div className="teacher-assignment-icon">M</div><div><strong>{item.subject}</strong><span>Grade {item.grade} · Section {item.section}</span></div><span className="homeroom-pill">Class tools</span></article>)}</div></section></Shell>; }
+function Overview({ name, teaching, homeroomSections, students, assignments, requests, submissions, timetable, subjectNames, onNavigate }: { name: string; teaching: Teaching[]; homeroomSections: GradeSectionOption[]; students: Student[]; assignments: Assignment[]; requests: RegistrationRequest[]; submissions: Submission[]; timetable: TimetableEntry[]; subjectNames: Record<string, string>; onNavigate: (section: Section) => void }) { const [now] = useState(() => Date.now()); const homeroomKeys = new Set(homeroomSections.map((section) => `${section.grade}${section.section}`));
+  const pendingAdmissions = requests.filter((request) => homeroomKeys.has(`${request.grade}${request.section}`)).length; const ungradedSubmissions = submissions.filter((submission) => submission.score === null).length; const overdueAssignments = assignments.filter((assignment) => assignment.due_at && new Date(assignment.due_at).getTime() < now).length;
+  const subjectsLine = [...new Set(teaching.map((item) => item.subject))].join(", ");
+  const homeroomLine = homeroomSections.map((section) => `Grade ${section.grade}${section.section}`).join(", ");
+  const intro = [subjectsLine ? `Teach ${subjectsLine}` : "", homeroomLine ? `${homeroomLine} homeroom` : "", "attendance, assignments, and grades from one place"].filter(Boolean).join(" · ");
+  const weekday = new Date().getDay();
+  const todayLessons = (weekday >= 1 && weekday <= 5 ? timetable.filter((entry) => entry.weekday === weekday) : []).slice().sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  return <Shell title={`Welcome, ${name.split(" ")[0]}`} intro={intro || "Manage attendance, assignments, and grades from one place."}><section className="teacher-summary-grid"><article className="dashboard-stat-card dashboard-stat-card-accent"><span className="stat-label">Teaching classes</span><strong>{teaching.length}</strong><span>Assigned groups</span></article><article className="dashboard-stat-card"><span className="stat-label">Students</span><strong>{students.length}</strong><span>Active enrollments</span></article><article className="dashboard-stat-card"><span className="stat-label">Assignments</span><strong>{assignments.length}</strong><span>Published classwork</span></article></section><section className="teacher-panel"><p className="dashboard-eyebrow">Needs attention</p><h2>Keep the teaching queue moving</h2><div className="teacher-attention-grid"><article className="attention-card"><span>Pending admissions</span><strong>{pendingAdmissions}</strong><span>Registration requests waiting for review</span><button type="button" onClick={() => onNavigate("admissions")}>Review admissions</button></article><article className="attention-card"><span>Ungraded submissions</span><strong>{ungradedSubmissions}</strong><span>Student submissions without a score</span><button type="button" onClick={() => onNavigate("assignments")}>Open submissions</button></article><article className="attention-card"><span>Past-due assignments</span><strong>{overdueAssignments}</strong><span>Published work past its due date</span><button type="button" onClick={() => onNavigate("assignments")}>View assignments</button></article></div></section><section className="teacher-panel"><p className="dashboard-eyebrow">Responsibilities</p><h2>Teaching and homeroom classes</h2><div className="teacher-assignment-list">{teaching.map((item) => <article className="teacher-assignment-item" key={item.id}><div className="teacher-assignment-icon">{item.subject.charAt(0).toUpperCase()}</div><div><strong>{item.subject}</strong><span>Grade {item.grade} · Section {item.section}</span></div><span className="homeroom-pill">Class tools</span></article>)}</div></section>{todayLessons.length > 0 && <section className="teacher-panel today-lessons"><p className="dashboard-eyebrow">Today at school</p><h2>Your lessons today</h2><div className="portal-list">{todayLessons.map((entry) => <div className="portal-list-row" key={entry.id}><div><strong>{subjectNames[entry.subject_id] || "Lesson"}</strong><span>{entry.starts_at.slice(0, 5)}–{entry.ends_at.slice(0, 5)}{entry.room ? ` · Room ${entry.room}` : ""}</span></div><span className="status-pill status-present">Today</span></div>)}</div><button className="dashboard-outline-button compact-button" type="button" onClick={() => onNavigate("timetable")}>Full timetable</button></section>}</Shell>; }
 function Classes({ teaching }: { teaching: Teaching[] }) { return <Shell title="My Classes" intro="Your assigned subjects and class groups."><div className="assignment-grid">{teaching.map((item) => <article className="dashboard-panel" key={item.id}><p className="dashboard-eyebrow">{item.subject}</p><h2>Grade {item.grade}{item.section}</h2><p>Use Attendance, Assignments, and Grades to manage this class.</p></article>)}</div></Shell>; }
 function Students({ students, onSaved }: { students: Student[]; onSaved: () => void }) {
   const [selected, setSelected] = useState<Student | null>(null);
@@ -341,3 +393,120 @@ function MaterialManager({ teaching, materials, subjectNames, onSaved }: { teach
 
 function AnnouncementManager() { const [title, setTitle] = useState(""); const [message, setMessage] = useState(""); const [feedback, setFeedback] = useState(""); const publish = async (event: FormEvent) => { event.preventDefault(); const result = await supabase.from("announcements").insert({ title, message, audience: "all_students", is_published: true, published_at: new Date().toISOString() }); setFeedback(result.error ? result.error.message : "Announcement published for students."); if (!result.error) { setTitle(""); setMessage(""); } }; return <Shell title="Announcements" intro="Publish school updates that students can read from their portal."><form className="dashboard-panel portal-form" onSubmit={publish}><label>Title<input value={title} onChange={(event) => setTitle(event.target.value)} required /></label><label>Message<textarea value={message} onChange={(event) => setMessage(event.target.value)} required /></label><button className="dashboard-button" type="submit">Publish announcement</button>{feedback && <small className="form-feedback">{feedback}</small>}</form></Shell>; }
 function Profile({ name, teaching }: { name: string; teaching: Teaching[] }) { return <Shell title="My Profile" intro="Your teacher account and current responsibilities."><div className="dashboard-panel profile-summary-card"><span className="dashboard-avatar">{name.charAt(0).toUpperCase()}</span><h2>{name}</h2><p>Teacher · Mathematics</p><p>{teaching.map((item) => `Grade ${item.grade}${item.section}`).join(", ") || "No class assignment"}</p></div></Shell>; }
+
+const TEACHER_WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"];
+
+function TeacherTimetable({ timetable, teaching, homeroomSections, subjectNames }: { timetable: TimetableEntry[]; teaching: Teaching[]; homeroomSections: GradeSectionOption[]; subjectNames: Record<string, string> }) {
+  const sectionOptions = useMemo(() => {
+    const map = new Map<string, { id: string; label: string }>();
+    for (const item of teaching) map.set(item.sectionId, { id: item.sectionId, label: `Grade ${item.grade}${item.section}` });
+    for (const item of homeroomSections) map.set(item.id, { id: item.id, label: `Grade ${item.grade}${item.section}` });
+    return [...map.values()];
+  }, [teaching, homeroomSections]);
+  const [sectionId, setSectionId] = useState(sectionOptions[0]?.id ?? "");
+  const activeSectionId = sectionId || sectionOptions[0]?.id || "";
+  const today = new Date().getDay();
+  const todayWeekday = today >= 1 && today <= 5 ? today : 0;
+  const mine = timetable.filter((entry) => entry.grade_section_id === activeSectionId);
+  return (
+    <Shell title="Timetable" intro="Your weekly teaching schedule, built by the academic leadership office.">
+      <div className="timetable-controls dashboard-panel">
+        <label>
+          Class
+          <select value={activeSectionId} onChange={(event) => setSectionId(event.target.value)}>
+            {sectionOptions.map((option) => (
+              <option key={option.id} value={option.id}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+        <span className="panel-count">{mine.length} lessons this week</span>
+      </div>
+      <div className="timetable-grid">
+        {TEACHER_WEEKDAYS.map((dayName, index) => {
+          const weekday = index + 1;
+          const lessons = mine.filter((entry) => entry.weekday === weekday);
+          return (
+            <section className={`dashboard-panel timetable-day${weekday === todayWeekday ? " is-today" : ""}`} key={dayName}>
+              <div className="timetable-day-heading">
+                <h3>{dayName}</h3>
+                {weekday === todayWeekday && <span className="timetable-today-pill">Today</span>}
+              </div>
+              {lessons.length ? (
+                <ul className="timetable-lessons">
+                  {lessons.map((entry) => (
+                    <li className="timetable-lesson" key={entry.id}>
+                      <span className="timetable-lesson-time">{entry.starts_at.slice(0, 5)}–{entry.ends_at.slice(0, 5)}</span>
+                      <span className="timetable-lesson-body">
+                        <strong>{subjectNames[entry.subject_id] || "Lesson"}</strong>
+                        {entry.room && <small>Room {entry.room}</small>}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="empty-dashboard-state timetable-empty">No lessons scheduled.</p>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </Shell>
+  );
+}
+
+function TeacherCalendar({ assignments, sessions, teaching }: { assignments: Assignment[]; sessions: Session[]; teaching: Teaching[] }) {
+  const [filter, setFilter] = useState<"all" | SchoolCalendarEvent["kind"]>("all");
+  const events = useMemo(
+    () =>
+      schoolCalendarEvents({
+        assignments: assignments.map((assignment) => ({
+          id: assignment.id,
+          title: assignment.title,
+          due_at: assignment.due_at,
+          subjectName: teaching.find((item) => item.subjectId === assignment.subject_id)?.subject,
+          submitted: false,
+        })),
+        attendance: sessions.map((session) => ({ id: session.id, date: session.attendance_date, title: session.title })),
+        announcements: [],
+      }),
+    [assignments, sessions, teaching],
+  );
+  const visible = filter === "all" ? events : events.filter((event) => event.kind === filter);
+  const filters: { id: "all" | SchoolCalendarEvent["kind"]; label: string }[] = [
+    { id: "all", label: "All dates" },
+    { id: "assignment", label: "Due dates" },
+    { id: "attendance", label: "Attendance days" },
+  ];
+  return (
+    <Shell title="Calendar" intro="Assignment due dates and attendance registers in one timeline.">
+      <div className="calendar-filters" role="group" aria-label="Filter calendar events">
+        {filters.map((item) => (
+          <button key={item.id} type="button" className={filter === item.id ? "dashboard-button compact-button" : "dashboard-outline-button compact-button"} onClick={() => setFilter(item.id)}>
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <section className="dashboard-panel">
+        {visible.length ? (
+          <div className="portal-list">
+            {visible.map((event) => (
+              <div className="portal-list-row calendar-row" key={event.id}>
+                <div className="calendar-date-badge">
+                  <strong>{event.date.getDate()}</strong>
+                  <span>{event.date.toLocaleDateString(undefined, { month: "short" })}</span>
+                </div>
+                <div>
+                  <strong>{event.title}</strong>
+                  <span>{event.detail}</span>
+                </div>
+                <span className={`status-pill calendar-pill-${event.kind}`}>{event.kindLabel}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="empty-dashboard-state">No dates in this view yet. Published due dates and saved registers will appear here.</p>
+        )}
+      </section>
+    </Shell>
+  );
+}
