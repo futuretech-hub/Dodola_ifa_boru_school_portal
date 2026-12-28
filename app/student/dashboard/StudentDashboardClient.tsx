@@ -5,6 +5,9 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import PortalShell from "@/components/PortalShell";
+import StatCard from "@/components/dashboard/StatCard";
+import PerformanceChart, { type SubjectScore } from "@/components/dashboard/PerformanceChart";
+import MobileBottomNav from "@/components/dashboard/MobileBottomNav";
 import { describeQueryError, firstQueryError } from "@/lib/query-errors";
 import { schoolCalendarEvents, type SchoolCalendarEvent } from "@/lib/school-calendar";
 
@@ -13,7 +16,7 @@ type MenuItem = { id: PortalSection; label: string; icon: string; description: s
 type Assignment = { id: string; title: string; description: string; due_at: string | null; max_score: number; subject_id: string; submitted?: Submission };
 type Submission = { id: string; submission_text: string; status: string; score: number | null; feedback: string | null };
 type Material = { id: string; title: string; description: string; file_path: string; file_name: string; file_type: string; file_size: number; subject_id: string; created_at: string };
-type GradeRecord = { id: string; term: string; score: number; max_score: number; remarks: string | null; subject_id: string };
+type GradeRecord = { id: string; term: string; score: number; max_score: number; remarks: string | null; subject_id: string; created_at?: string };
 type AttendanceRecord = { id: string; status: string; note: string | null; session_id: string; date?: string; title?: string };
 type TimetableEntry = { id: string; grade_section_id: string; subject_id: string; teacher_id: string; weekday: number; starts_at: string; ends_at: string; room: string | null };
 type DashboardState = {
@@ -73,7 +76,7 @@ export default function StudentDashboard() {
         supabase.from("student_profiles").select("profile_completed").eq("id", userId).maybeSingle(),
         supabase.from("assignments").select("id, title, description, due_at, max_score, subject_id").order("due_at", { ascending: true }),
         supabase.from("assignment_submissions").select("id, assignment_id, submission_text, status, score, feedback").eq("student_id", userId),
-        supabase.from("grade_records").select("id, term, score, max_score, remarks, subject_id").eq("student_id", userId).order("created_at", { ascending: false }),
+        supabase.from("grade_records").select("id, term, score, max_score, remarks, subject_id, created_at").eq("student_id", userId).order("created_at", { ascending: false }),
         supabase.from("attendance_records").select("id, status, note, session_id").eq("student_id", userId),
         supabase.from("attendance_sessions").select("id, attendance_date, title").order("attendance_date", { ascending: false }),
         supabase.from("announcements").select("id, title, message, published_at").order("published_at", { ascending: false }).limit(8),
@@ -158,6 +161,17 @@ export default function StudentDashboard() {
       {activeSection === "report-card" && <ReportCard dashboard={dashboard} />}
       {activeSection === "meal-card" && <SimpleModule icon="▣" title="Meal Card" text="Meal card balance and serving history will appear here when the school activates meal services." />}
       {activeSection === "announcements" && <Announcements announcements={dashboard.announcements} />}
+      <MobileBottomNav
+        items={menuItems
+          .filter((item) => ["overview", "grades", "assignments", "timetable", "announcements"].includes(item.id))
+          .map((item) => ({
+            ...item,
+            label: item.id === "announcements" ? "Notices" : item.label,
+            badge: item.id === "assignments" && openCount > 0 ? openCount : undefined,
+          }))}
+        activeId={activeSection}
+        onSelect={(id) => selectSection(id as PortalSection)}
+      />
     </PortalShell>
   );
 }
@@ -167,12 +181,241 @@ function MessageCard({ title, message, onSignOut }: { title: string; message: st
 function Overview({ dashboard, onNavigate }: { dashboard: DashboardState; onNavigate: (section: PortalSection) => void }) {
   const present = dashboard.attendance.filter((row) => row.status === "present").length;
   const attendanceTotal = dashboard.attendance.length;
+  const attendancePercent = attendanceTotal ? Math.round((present / attendanceTotal) * 100) : 0;
   const completion = dashboard.profileComplete ? 100 : 25;
+
+  const totalScore = dashboard.grades.reduce((sum, grade) => sum + grade.score, 0);
+  const totalMax = dashboard.grades.reduce((sum, grade) => sum + grade.max_score, 0);
+  const overallAverage = totalMax ? Math.round((totalScore / totalMax) * 1000) / 10 : null;
+
+  const subjectScores: SubjectScore[] = (() => {
+    const best = new Map<string, number>();
+    for (const grade of dashboard.grades) {
+      if (!grade.max_score) continue;
+      const name = dashboard.subjects[grade.subject_id] || "Subject";
+      const percent = Math.round((grade.score / grade.max_score) * 100);
+      best.set(name, Math.max(best.get(name) ?? 0, percent));
+    }
+    return [...best.entries()].map(([subject, percent]) => ({ subject, percent })).sort((a, b) => b.percent - a.percent);
+  })();
+
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const firstName = dashboard.fullName.split(" ")[0];
+
+  const now = new Date();
+  const weekday = now.getDay();
+  const todayLessons = (weekday >= 1 && weekday <= 5 ? dashboard.timetable.filter((entry) => entry.weekday === weekday) : [])
+    .slice()
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const lessonStatus = (entry: TimetableEntry) => {
+    if (weekday < 1 || weekday > 5) return "upcoming" as const;
+    const current = now.getHours() * 60 + now.getMinutes();
+    const [startH, startM] = entry.starts_at.split(":").map(Number);
+    const [endH, endM] = entry.ends_at.split(":").map(Number);
+    const start = startH * 60 + startM;
+    const end = endH * 60 + endM;
+    if (current >= start && current < end) return "ongoing" as const;
+    if (current >= end) return "completed" as const;
+    return "upcoming" as const;
+  };
+
+  const upcomingAssignments = dashboard.assignments
+    .filter((assignment) => !assignment.submitted && assignment.due_at)
+    .slice()
+    .sort((a, b) => new Date(a.due_at as string).getTime() - new Date(b.due_at as string).getTime())
+    .slice(0, 4);
+  const openAssignments = dashboard.assignments.filter((item) => !item.submitted).length;
+
   const events = schoolCalendarEvents({ assignments: dashboard.assignments, attendance: dashboard.attendance, announcements: dashboard.announcements });
-  const upcoming = events.filter((event) => !event.past).slice(0, 4);
-  const weekday = new Date().getDay();
-  const todayLessons = weekday >= 1 && weekday <= 5 ? dashboard.timetable.filter((entry) => entry.weekday === weekday) : [];
-  return <div className="dashboard-content-wrap"><section className="dashboard-welcome dashboard-welcome-compact"><div><p className="dashboard-eyebrow">Your school overview</p><h2>Welcome back, {dashboard.fullName.split(" ")[0]}</h2><p>Stay up to date with your classes, attendance, assignments, and results.</p></div></section><section className="dashboard-card-grid" aria-label="Student summary"><article className="dashboard-stat-card dashboard-stat-card-accent"><span className="stat-icon">⌂</span><span className="stat-label">My class</span><strong>{dashboard.grade ? `Grade ${dashboard.grade}` : "Not assigned"}</strong><span>Section {dashboard.section}</span></article><article className="dashboard-stat-card"><span className="stat-icon stat-icon-light">◒</span><span className="stat-label">Profile completion</span><strong>{completion}%</strong><span>{dashboard.profileComplete ? "Profile complete" : "Add details on Profile"}</span></article><article className="dashboard-stat-card"><span className="stat-icon stat-icon-light">◷</span><span className="stat-label">Attendance</span><strong>{attendanceTotal ? `${Math.round((present / attendanceTotal) * 100)}%` : "—"}</strong><span>{attendanceTotal ? `${present} of ${attendanceTotal} marked present` : "No records yet"}</span></article><article className="dashboard-stat-card"><span className="stat-icon stat-icon-light">✓</span><span className="stat-label">Assignments</span><strong>{dashboard.assignments.filter((item) => !item.submitted).length}</strong><span>Need your attention</span></article></section><section className="student-action-grid" aria-label="Student actions"><button className="student-action-card" type="button" onClick={() => onNavigate("assignments")}><strong>{dashboard.assignments.filter((item) => !item.submitted).length} assignments due</strong><span>Open your classwork queue</span></button><button className="student-action-card" type="button" onClick={() => onNavigate("grades")}><strong>{dashboard.grades.length ? `${dashboard.grades.length} published grades` : "View grades"}</strong><span>Review your latest results</span></button><button className="student-action-card" type="button" onClick={() => onNavigate("attendance")}><strong>{dashboard.attendance.length ? `${Math.round((present / attendanceTotal) * 100)}% attendance` : "Check attendance"}</strong><span>See your attendance record</span></button></section><section className="dashboard-content-grid"><article className="dashboard-panel"><div className="panel-heading-row"><div><p className="dashboard-eyebrow">School updates</p><h2>Recent announcements</h2></div><span className="panel-count">{dashboard.announcements.length} updates</span></div><AnnouncementsList announcements={dashboard.announcements.slice(0, 3)} /></article><aside className="dashboard-panel quick-actions"><p className="dashboard-eyebrow">Academic snapshot</p><h2>{dashboard.grades.length ? `${dashboard.grades.length} grade records` : "No grades yet"}</h2><div className="profile-progress"><span style={{ width: `${completion}%` }} /></div><p>Your profile is {completion}% complete. Use the sidebar to review each part of your school record.</p></aside></section>{todayLessons.length > 0 && <section className="dashboard-panel today-lessons"><div className="panel-heading-row"><div><p className="dashboard-eyebrow">Today at school</p><h2>Your lessons today</h2></div><button className="dashboard-outline-button compact-button" type="button" onClick={() => onNavigate("timetable")}>Full timetable</button></div><div className="portal-list">{todayLessons.map((entry) => <div className="portal-list-row" key={entry.id}><div><strong>{dashboard.subjects[entry.subject_id] || "Lesson"}</strong><span>{entry.starts_at.slice(0, 5)}–{entry.ends_at.slice(0, 5)}{entry.room ? ` · Room ${entry.room}` : ""}</span></div><span className="status-pill status-present">Today</span></div>)}</div></section>}{upcoming.length > 0 && <section className="dashboard-panel upcoming-events"><div className="panel-heading-row"><div><p className="dashboard-eyebrow">Coming up</p><h2>Next school dates</h2></div><button className="dashboard-outline-button compact-button" type="button" onClick={() => onNavigate("calendar")}>Open calendar</button></div><EventRows events={upcoming} /></section>}</div>;
+  const upcomingDates = events.filter((event) => !event.past).slice(0, 4);
+
+  const activity = [
+    ...dashboard.grades.slice(0, 3).map((grade) => ({
+      id: `grade-${grade.id}`,
+      icon: "▤",
+      text: `${dashboard.subjects[grade.subject_id] || "Subject"} result published — ${grade.score}/${grade.max_score} (${grade.term})`,
+      when: grade.created_at ? new Date(grade.created_at) : null,
+    })),
+    ...dashboard.materials.slice(0, 2).map((material) => ({
+      id: `material-${material.id}`,
+      icon: "↧",
+      text: `New learning material: ${material.title}`,
+      when: material.created_at ? new Date(material.created_at) : null,
+    })),
+    ...dashboard.assignments.slice(0, 2).map((assignment) => ({
+      id: `assignment-${assignment.id}`,
+      icon: "✓",
+      text: `New assignment: ${assignment.title}`,
+      when: assignment.due_at ? new Date(assignment.due_at) : null,
+    })),
+    ...dashboard.attendance.slice(0, 2).map((row) => ({
+      id: `attendance-${row.id}`,
+      icon: "◷",
+      text: `Attendance updated — marked ${row.status}`,
+      when: row.date ? new Date(row.date) : null,
+    })),
+  ]
+    .filter((item) => item.when)
+    .sort((a, b) => (b.when as Date).getTime() - (a.when as Date).getTime())
+    .slice(0, 5);
+
+  return (
+    <div className="dashboard-content-wrap overview-wrap">
+      <section className="dashboard-welcome dashboard-welcome-compact overview-welcome">
+        <div>
+          <p className="dashboard-eyebrow">Dodola Ifa Boru Special Boarding School</p>
+          <h2>{greeting}, {firstName}</h2>
+          <p>
+            {dashboard.grade ? `Grade ${dashboard.grade}` : "Student"} · Section {dashboard.section} — here is your school day at a glance.
+          </p>
+        </div>
+        <div className="overview-welcome-avatar" aria-hidden="true">{firstName.charAt(0).toUpperCase()}</div>
+      </section>
+
+      <section className="dashboard-card-grid overview-stats" aria-label="Student summary">
+        <StatCard accent icon="▤" label="Overall average" value={overallAverage !== null ? `${overallAverage}%` : "—"} hint={dashboard.grades.length ? `${dashboard.grades.length} published results` : "No results yet"} progress={overallAverage ?? undefined} onClick={() => onNavigate("grades")} />
+        <StatCard icon="◷" label="Attendance" value={attendanceTotal ? `${attendancePercent}%` : "—"} hint={attendanceTotal ? `${present} of ${attendanceTotal} days present` : "No records yet"} progress={attendanceTotal ? attendancePercent : undefined} onClick={() => onNavigate("attendance")} />
+        <StatCard icon="✓" label="Pending assignments" value={String(openAssignments)} hint={openAssignments ? "Need your attention" : "All caught up"} onClick={() => onNavigate("assignments")} />
+        <StatCard icon="◒" label="Profile completion" value={`${completion}%`} hint={dashboard.profileComplete ? "Profile complete" : "Add details on Profile"} progress={completion} />
+      </section>
+
+      <section className="overview-grid">
+        <article className="dashboard-panel overview-chart-panel">
+          <div className="panel-heading-row">
+            <div>
+              <p className="dashboard-eyebrow">Academic performance</p>
+              <h2>Best score per subject</h2>
+            </div>
+            <button className="dashboard-outline-button compact-button" type="button" onClick={() => onNavigate("grades")}>View grades</button>
+          </div>
+          <PerformanceChart scores={subjectScores} />
+        </article>
+
+        <article className="dashboard-panel overview-today-panel">
+          <div className="panel-heading-row">
+            <div>
+              <p className="dashboard-eyebrow">Today at school</p>
+              <h2>Today&apos;s lessons</h2>
+            </div>
+            <button className="dashboard-outline-button compact-button" type="button" onClick={() => onNavigate("timetable")}>Timetable</button>
+          </div>
+          {todayLessons.length ? (
+            <ul className="today-lessons-list">
+              {todayLessons.map((entry) => {
+                const status = lessonStatus(entry);
+                return (
+                  <li key={entry.id} className={`today-lesson today-lesson-${status}`}>
+                    <span className="today-lesson-time">{entry.starts_at.slice(0, 5)}–{entry.ends_at.slice(0, 5)}</span>
+                    <span className="today-lesson-body">
+                      <strong>{dashboard.subjects[entry.subject_id] || "Lesson"}</strong>
+                      {entry.room && <small>{/^room\s/i.test(entry.room.trim()) ? entry.room : `Room ${entry.room}`}</small>}
+                    </span>
+                    <span className={`status-pill today-lesson-pill-${status}`}>{status === "ongoing" ? "Now" : status}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="empty-dashboard-state">{weekday >= 1 && weekday <= 5 ? "No lessons scheduled for today yet." : "Lessons run Monday to Friday. Enjoy the break!"}</p>
+          )}
+        </article>
+      </section>
+
+      <section className="overview-grid">
+        <article className="dashboard-panel">
+          <div className="panel-heading-row">
+            <div>
+              <p className="dashboard-eyebrow">Classwork</p>
+              <h2>Upcoming assignments</h2>
+            </div>
+            <button className="dashboard-outline-button compact-button" type="button" onClick={() => onNavigate("assignments")}>View all</button>
+          </div>
+          {upcomingAssignments.length ? (
+            <div className="portal-list">
+              {upcomingAssignments.map((assignment) => (
+                <div className="portal-list-row" key={assignment.id}>
+                  <div>
+                    <strong>{assignment.title}</strong>
+                    <span>
+                      {dashboard.subjects[assignment.subject_id] || "Subject"} · Due {assignment.due_at ? new Date(assignment.due_at).toLocaleDateString() : "No date"}
+                    </span>
+                  </div>
+                  <span className="status-pill status-pending">Not submitted</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="empty-dashboard-state">{dashboard.assignments.length ? "Everything is submitted. Well done!" : "No assignments have been published yet."}</p>
+          )}
+        </article>
+
+        <article className="dashboard-panel">
+          <div className="panel-heading-row">
+            <div>
+              <p className="dashboard-eyebrow">School updates</p>
+              <h2>Recent announcements</h2>
+            </div>
+            <button className="dashboard-outline-button compact-button" type="button" onClick={() => onNavigate("announcements")}>View all</button>
+          </div>
+          <AnnouncementsList announcements={dashboard.announcements.slice(0, 3)} />
+        </article>
+      </section>
+
+      <section className="overview-grid">
+        <article className="dashboard-panel">
+          <div className="panel-heading-row">
+            <div>
+              <p className="dashboard-eyebrow">Timeline</p>
+              <h2>Recent activity</h2>
+            </div>
+            <button className="dashboard-outline-button compact-button" type="button" onClick={() => onNavigate("calendar")}>Calendar</button>
+          </div>
+          {activity.length ? (
+            <ul className="activity-timeline">
+              {activity.map((item) => (
+                <li key={item.id} className="activity-item">
+                  <span className="activity-icon" aria-hidden="true">{item.icon}</span>
+                  <span className="activity-body">
+                    <span>{item.text}</span>
+                    <time>{(item.when as Date).toLocaleDateString()}</time>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="empty-dashboard-state">Your recent grades, materials, assignments, and attendance will appear here.</p>
+          )}
+        </article>
+
+        <article className="dashboard-panel">
+          <div className="panel-heading-row">
+            <div>
+              <p className="dashboard-eyebrow">Coming up</p>
+              <h2>Next school dates</h2>
+            </div>
+            <button className="dashboard-outline-button compact-button" type="button" onClick={() => onNavigate("calendar")}>Open calendar</button>
+          </div>
+          {upcomingDates.length ? <EventRows events={upcomingDates} /> : <p className="empty-dashboard-state">No upcoming dates yet. Due dates and announcements will appear here.</p>}
+        </article>
+      </section>
+
+      <section className="dashboard-panel quick-access-panel">
+        <div className="panel-heading-row">
+          <div>
+            <p className="dashboard-eyebrow">Quick access</p>
+            <h2>Jump to what you need</h2>
+          </div>
+        </div>
+        <div className="quick-access-grid">
+          <button type="button" className="quick-access-card" onClick={() => onNavigate("report-card")}><span aria-hidden="true">▥</span><strong>View Results</strong><small>Report card &amp; averages</small></button>
+          <button type="button" className="quick-access-card" onClick={() => onNavigate("attendance")}><span aria-hidden="true">◷</span><strong>My Attendance</strong><small>Days present &amp; history</small></button>
+          <button type="button" className="quick-access-card" onClick={() => onNavigate("materials")}><span aria-hidden="true">↧</span><strong>Learning Materials</strong><small>Files from teachers</small></button>
+          <button type="button" className="quick-access-card" onClick={() => onNavigate("timetable")}><span aria-hidden="true">▦</span><strong>My Timetable</strong><small>Weekly lesson schedule</small></button>
+        </div>
+      </section>
+    </div>
+  );
 }
 
 function AttendanceView({ dashboard }: { dashboard: DashboardState }) { const counts = ["present", "late", "absent", "excused"].map((status) => [status, dashboard.attendance.filter((row) => row.status === status).length] as const); return <ModuleLayout eyebrow="Student record" title="Attendance" intro="Review the attendance records entered by your teachers."><div className="dashboard-card-grid compact-stat-grid">{counts.map(([status, count]) => <article className="dashboard-stat-card" key={status}><span className="stat-label">{status}</span><strong>{count}</strong><span>School days</span></article>)}</div><div className="dashboard-panel table-panel"><div className="panel-heading-row"><h2>Attendance history</h2><span className="panel-count">{dashboard.attendance.length} records</span></div>{dashboard.attendance.length ? <div className="portal-list">{dashboard.attendance.map((row) => <div className="portal-list-row" key={row.id}><div><strong>{row.title || "Daily attendance"}</strong><span>{row.date ? new Date(row.date).toLocaleDateString() : "Date not set"}</span></div><span className={`status-pill status-${row.status}`}>{row.status}</span></div>)}</div> : <p className="empty-dashboard-state">Your teacher has not entered attendance yet.</p>}</div></ModuleLayout>; }
