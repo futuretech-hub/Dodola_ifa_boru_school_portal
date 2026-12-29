@@ -134,7 +134,7 @@ export default function TeacherDashboard() {
       onSignOut={signOut}
     >
       {active === "overview" && <Overview name={name} teaching={teaching} homeroomSections={homeroomSections} students={students} assignments={assignments} requests={requests} submissions={submissions} timetable={timetable} subjectNames={subjectNames} onNavigate={select} />}
-      {active === "classes" && <Classes teaching={teaching} />}
+      {active === "classes" && <Classes teaching={teaching} homeroomSections={homeroomSections} students={students} onNavigate={select} />}
       {active === "students" && <Students students={students} onSaved={load} />}
       {active === "admissions" && <Admissions requests={requests} homeroomSections={homeroomSections} onSaved={load} />}
       {active === "attendance" && <Attendance teaching={teaching} homeroomSections={homeroomSections} students={students} sessions={sessions} onSaved={load} />}
@@ -158,7 +158,46 @@ function Overview({ name, teaching, homeroomSections, students, assignments, req
   const weekday = new Date().getDay();
   const todayLessons = (weekday >= 1 && weekday <= 5 ? timetable.filter((entry) => entry.weekday === weekday) : []).slice().sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   return <Shell title={`Welcome, ${name.split(" ")[0]}`} intro={intro || "Manage attendance, assignments, and grades from one place."}><section className="teacher-summary-grid"><article className="dashboard-stat-card dashboard-stat-card-accent"><span className="stat-label">Teaching classes</span><strong>{teaching.length}</strong><span>Assigned groups</span></article><article className="dashboard-stat-card"><span className="stat-label">Students</span><strong>{students.length}</strong><span>Active enrollments</span></article><article className="dashboard-stat-card"><span className="stat-label">Assignments</span><strong>{assignments.length}</strong><span>Published classwork</span></article></section><section className="teacher-panel"><p className="dashboard-eyebrow">Needs attention</p><h2>Keep the teaching queue moving</h2><div className="teacher-attention-grid"><article className="attention-card"><span>Pending admissions</span><strong>{pendingAdmissions}</strong><span>Registration requests waiting for review</span><button type="button" onClick={() => onNavigate("admissions")}>Review admissions</button></article><article className="attention-card"><span>Ungraded submissions</span><strong>{ungradedSubmissions}</strong><span>Student submissions without a score</span><button type="button" onClick={() => onNavigate("assignments")}>Open submissions</button></article><article className="attention-card"><span>Past-due assignments</span><strong>{overdueAssignments}</strong><span>Published work past its due date</span><button type="button" onClick={() => onNavigate("assignments")}>View assignments</button></article></div></section><section className="teacher-panel"><p className="dashboard-eyebrow">Responsibilities</p><h2>Teaching and homeroom classes</h2><div className="teacher-assignment-list">{teaching.map((item) => <article className="teacher-assignment-item" key={item.id}><div className="teacher-assignment-icon">{item.subject.charAt(0).toUpperCase()}</div><div><strong>{item.subject}</strong><span>Grade {item.grade} · Section {item.section}</span></div><span className="homeroom-pill">Class tools</span></article>)}</div></section>{todayLessons.length > 0 && <section className="teacher-panel today-lessons"><p className="dashboard-eyebrow">Today at school</p><h2>Your lessons today</h2><div className="portal-list">{todayLessons.map((entry) => <div className="portal-list-row" key={entry.id}><div><strong>{subjectNames[entry.subject_id] || "Lesson"}</strong><span>{entry.starts_at.slice(0, 5)}–{entry.ends_at.slice(0, 5)}{entry.room ? ` · Room ${entry.room}` : ""}</span></div><span className="status-pill status-present">Today</span></div>)}</div><button className="dashboard-outline-button compact-button" type="button" onClick={() => onNavigate("timetable")}>Full timetable</button></section>}</Shell>; }
-function Classes({ teaching }: { teaching: Teaching[] }) { return <Shell title="My Classes" intro="Your assigned subjects and class groups."><div className="assignment-grid">{teaching.map((item) => <article className="dashboard-panel" key={item.id}><p className="dashboard-eyebrow">{item.subject}</p><h2>Grade {item.grade}{item.section}</h2><p>Use Attendance, Assignments, and Grades to manage this class.</p></article>)}</div></Shell>; }
+function Classes({ teaching, homeroomSections, students, onNavigate }: { teaching: Teaching[]; homeroomSections: GradeSectionOption[]; students: Student[]; onNavigate: (section: Section) => void }) {
+  const homeroomIds = new Set(homeroomSections.map((section) => section.id));
+  const studentCounts = new Map<string, number>();
+  for (const student of students) studentCounts.set(student.sectionId, (studentCounts.get(student.sectionId) ?? 0) + 1);
+  const rows = teaching.map((item) => ({ key: item.id, subject: item.subject, grade: item.grade, section: item.section, sectionId: item.sectionId, isHomeroom: homeroomIds.has(item.sectionId) }));
+  const taughtSectionIds = new Set(teaching.map((item) => item.sectionId));
+  for (const homeroom of homeroomSections) {
+    if (!taughtSectionIds.has(homeroom.id)) rows.push({ key: `homeroom-${homeroom.id}`, subject: "Homeroom class", grade: homeroom.grade, section: homeroom.section, sectionId: homeroom.id, isHomeroom: true });
+  }
+  rows.sort((a, b) => Number(b.isHomeroom) - Number(a.isHomeroom) || a.grade - b.grade || a.section.localeCompare(b.section) || a.subject.localeCompare(b.subject));
+  return (
+    <Shell title="My Classes" intro="Your assigned subjects and class groups, one row per class. Your homeroom class is tagged below.">
+      <div className="dashboard-panel table-panel classes-panel">
+        <div className="panel-heading-row">
+          <h2>Assigned classes</h2>
+          <span className="panel-count">{rows.length} {rows.length === 1 ? "class" : "classes"}</span>
+        </div>
+        {rows.length ? (
+          <div className="portal-list classes-list">
+            {rows.map((row) => (
+              <div className="portal-list-row class-row" key={row.key}>
+                <span className="teacher-assignment-icon" aria-hidden="true">{row.subject.charAt(0).toUpperCase()}</span>
+                <div>
+                  <strong>Grade {row.grade} · Section {row.section}</strong>
+                  <span>{row.subject} · {studentCounts.get(row.sectionId) ?? 0} students</span>
+                </div>
+                <div className="class-row-tags">
+                  {row.isHomeroom && <span className="homeroom-pill">Homeroom</span>}
+                  <button className="dashboard-outline-button compact-button" type="button" onClick={() => onNavigate("students")}>View students</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="empty-dashboard-state">No classes assigned yet. Your subjects and class groups will appear here once the school assigns them.</p>
+        )}
+      </div>
+    </Shell>
+  );
+}
 function Students({ students, onSaved }: { students: Student[]; onSaved: () => void }) {
   const [selected, setSelected] = useState<Student | null>(null);
   const [message, setMessage] = useState("");

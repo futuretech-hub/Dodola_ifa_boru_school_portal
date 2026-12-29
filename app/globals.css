@@ -3399,3 +3399,13 @@ html[data-theme="dark"] .chart-tooltip { background:#16283f; color:#edf5ff; }
   .mobile-bottom-nav-label{overflow:visible; text-overflow:clip; white-space:normal; overflow-wrap:anywhere;}
 }
 @media (max-width:520px){ .overview-stats{grid-template-columns:minmax(0,1fr);} .quick-access-grid{grid-template-columns:minmax(0,1fr);} .today-lesson{align-items:flex-start; flex-wrap:wrap;} .today-lesson-time{flex-basis:100%;} .overview-welcome-avatar{display:none;} }
+
+/* Teacher My Classes — row list (one row per class, homeroom tagged) */
+.classes-list .class-row { gap: 12px; }
+.classes-list .class-row .teacher-assignment-icon { flex: 0 0 auto; }
+.classes-list .class-row > div:not(.class-row-tags) { flex: 1; }
+.class-row-tags { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 680px) {
+  .classes-list .class-row { flex-wrap: wrap; }
+  .class-row-tags { margin-left: auto; }
+}
